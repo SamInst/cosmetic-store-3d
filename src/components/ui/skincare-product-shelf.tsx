@@ -14,11 +14,11 @@
  */
 "use client";
 
-import { useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { AnimatePresence, LayoutGroup, MotionConfig, animate, motion, useMotionValue, useReducedMotion, useTransform, type MotionValue } from "motion/react";
 import { ChevronDown, ChevronLeft, Minus, Plus, ShoppingBag, Star, ZoomIn, ZoomOut } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { ProductModel } from "@/components/ui/product-model";
+import { ProductModel, packCentre } from "@/components/ui/product-model";
 import { useOrbit, type Lens, type ViewName } from "@/hooks/use-orbit";
 
 type Kind = "jar" | "tube" | "pump" | "dropper" | "perfume" | "mist" | "bottle" | "stick" | "lip";
@@ -40,7 +40,7 @@ export type Product = {
   glass?: boolean;
   liquid?: string;
   /** A .glb pack. When set it is shown instead of the drawing. */
-  model?: { src: string; yaw?: number; height?: number };
+  model?: { src: string; yaw?: number; height?: number; tilt?: number };
   price: number;
   compareAt?: number;
   sizes: string[];
@@ -352,8 +352,8 @@ function ProductArt({ p, spin, pitch, lens, className }: {
   p: Product; spin?: MotionValue<number>; pitch?: MotionValue<number>; lens?: MotionValue<Lens>; className?: string;
 }) {
   if (p.model) {
-    const { src, yaw, height } = p.model;
-    return <ProductModel src={src} yaw={yaw} height={height} spin={spin} pitch={pitch} lens={lens} className={className} />;
+    const { src, yaw, height, tilt } = p.model;
+    return <ProductModel src={src} yaw={yaw} height={height} tilt={tilt} spin={spin} pitch={pitch} lens={lens} className={className} />;
   }
   return <ProductDrawing p={p} spin={spin} className={className} />;
 }
@@ -518,6 +518,7 @@ const FEW = [
   { columns: "grid-cols-1", wall: "max-w-[600px]" },
   { columns: "grid-cols-2", wall: "max-w-[760px]" },
   { columns: "grid-cols-3", wall: "max-w-[920px]" },
+  { columns: "grid-cols-4", wall: "max-w-[1080px]" },
 ];
 
 export type ProductShelfProps = {
@@ -537,15 +538,20 @@ const INK = "#111111";
 
 export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", brand = "SKASMAN", locale = "en", fulfilment, className, children }: ProductShelfProps) {
   const t = COPY[locale];
-  // fewer than four products get a shorter shelf in the middle of the wall, with bigger packs
-  const few = products.length < 4 ? FEW[Math.max(products.length, 1) - 1] : null;
-  const columns = few?.columns ?? "grid-cols-4";
-  const packWidth = few ? "max-w-[min(280px,38dvh)]" : "max-w-[160px]";
+  // a single row sits in the middle of the wall, with bigger packs and a shelf cut to fit
+  const few = products.length <= FEW.length ? FEW[Math.max(products.length, 1) - 1] : null;
+  // with several shelves, flex rows keep a shorter shelf centred under a full one
+  const rowLayout = few ? cn("grid", few.columns) : "flex justify-center";
+  const cell = few ? "" : "min-w-0 basis-1/4";
+  const packWidth = few ? "max-w-[min(280px,38dvh)]" : "max-w-[min(170px,23dvh)]";
   const [openId, setOpenId] = useState(null as string | null);
   const [bag, setBag] = useState(0);
   const [bump, setBump] = useState(0);
   const bagRef = useRef(null as HTMLButtonElement | null);
-  const rows = [products.slice(0, 4), products.slice(4, 8), products.slice(8, 12)].filter((row) => row.length > 0);
+  // up to three shelves of four, shared out evenly: five products make shelves of three and two
+  const shown = products.slice(0, 12);
+  const perShelf = Math.ceil(shown.length / Math.ceil(shown.length / 4));
+  const rows = Array.from({ length: Math.ceil(shown.length / perShelf) || 0 }, (_, i) => shown.slice(i * perShelf, (i + 1) * perShelf));
   const open = products.find((p) => p.id === openId) ?? null;
 
   useEffect(() => {
@@ -588,13 +594,13 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", bran
 
       <MotionConfig reducedMotion="user">
       <LayoutGroup>
-        <main className={cn("mx-auto w-full px-5 pt-16 pb-12", few ? cn("flex min-h-dvh flex-col justify-center", few.wall) : "max-w-[1080px]")}>
+        <main className={cn("mx-auto flex min-h-dvh w-full flex-col justify-center px-5 pt-16 pb-12", few ? few.wall : "max-w-[920px]")}>
 
           {rows.map((row, r) => (
             <section key={r} aria-label={t.rows[r]} className="relative mb-14">
-              <div className={cn("relative z-10 grid items-end gap-3 px-3 sm:gap-8 sm:px-8", columns)}>
+              <div className={cn("relative z-10 items-end gap-3 px-3 sm:gap-8 sm:px-8", rowLayout)}>
                 {row.map((p) => (
-                  <div key={p.id} className="flex flex-col items-center">
+                  <div key={p.id} className={cn("flex flex-col items-center", cell)}>
                     {openId === p.id ? (
                       <div className={cn("aspect-[2/3] w-full", packWidth)} />
                     ) : (
@@ -618,9 +624,9 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", bran
                 <div className="absolute inset-x-0 top-[8px] h-[8px] bg-[linear-gradient(to_bottom,#ffffff,#ececf0)] shadow-[0_1px_0_rgba(0,0,0,0.04)]" />
                 <div className="absolute inset-x-[2%] top-[16px] h-[34px] bg-[radial-gradient(50%_100%_at_50%_0%,rgba(0,0,0,0.13),transparent)]" />
               </div>
-              <div className={cn("mt-5 grid gap-3 px-3 sm:gap-8 sm:px-8", columns)}>
+              <div className={cn("mt-5 gap-3 px-3 sm:gap-8 sm:px-8", rowLayout)}>
                 {row.map((p) => (
-                  <div key={p.id} className="text-center">
+                  <div key={p.id} className={cn("text-center", cell)}>
                     <div className="text-[13px] leading-tight font-medium sm:text-[14px]">{p.short}</div>
                     <div className="mt-0.5 text-[12px] text-[#6f6a64] tabular-nums sm:text-[13px]">{money(p.price, currency, locale)}</div>
                   </div>
@@ -646,7 +652,11 @@ function ProductPage({ p, currency, locale, fulfilment, onClose, onAdd, bagRef }
   const t = COPY[locale];
   const reduce = useReducedMotion();
   const spin = useMotionValue(0);
-  const orbit = useOrbit(spin, !!reduce, !!p.model);
+  const focusY = useCallback(
+    () => (p.model ? packCentre(p.model.src, p.model.yaw, p.model.height, p.model.tilt) : 0.5),
+    [p.model],
+  );
+  const orbit = useOrbit(spin, { reduceMotion: !!reduce, autoRotate: !!p.model, restPitch: p.model?.tilt, focusY });
   const [size, setSize] = useState(p.sizes[0]);
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
@@ -736,7 +746,7 @@ function ProductPage({ p, currency, locale, fulfilment, onClose, onAdd, bagRef }
             transition={{ duration: 0.3 }}
           />
           {p.model && (
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+            <div {...orbit.region} className="mt-4 flex flex-wrap items-center justify-center gap-2">
               <div role="group" aria-label={t.viewsLabel} className="flex rounded-xl border border-[#d9d4cd] bg-white p-1">
                 {(Object.keys(t.views) as ViewName[]).map((name) => (
                   <button

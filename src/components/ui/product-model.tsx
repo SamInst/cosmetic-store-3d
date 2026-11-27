@@ -72,6 +72,7 @@ function loadModel(src: string) {
       root.add(gltf.scene);
       root.scale.setScalar(1 / size.y);
       const turntable = new Group();
+      turntable.userData.footprint = { x: size.x / size.y, z: size.z / size.y };
       turntable.add(root);
       const pivot = new Group();
       pivot.position.y = 0.5;
@@ -87,7 +88,23 @@ function loadModel(src: string) {
 
 type Pose = { turns: number; pitch: number; lens: Lens };
 
-function draw(target: HTMLCanvasElement, model: Group, { turns, pitch, lens }: Pose, yaw: number, height: number) {
+/**
+ * Height of the pack's middle, in pack heights, such that at its resting tilt the lowest edge still
+ * touches the shelf. 0.5 for an upright pack with no tilt.
+ */
+function middleAt(model: Group, yaw: number, tilt: number) {
+  const { x, z } = model.children[0].userData.footprint as { x: number; z: number };
+  const depth = Math.abs(x * Math.sin(yaw)) + Math.abs(z * Math.cos(yaw));
+  return (Math.abs(Math.cos(tilt)) + depth * Math.abs(Math.sin(tilt))) / 2;
+}
+
+/** Where the middle of a pack sits in its frame, from 0 (top) to 1 (bottom). Zoom buttons aim here. */
+export function packCentre(src: string, yaw = 0, height = 1, tilt = 0) {
+  const model = ready.get(src);
+  return 1 - FLOOR - FILL * height * (model ? middleAt(model, yaw, tilt) : 0.5);
+}
+
+function draw(target: HTMLCanvasElement, model: Group, { turns, pitch, lens }: Pose, yaw: number, height: number, tilt: number) {
   const ratio = Math.min(window.devicePixelRatio || 1, 2);
   const w = Math.round(target.offsetWidth * ratio);
   const h = Math.round(target.offsetHeight * ratio);
@@ -106,6 +123,7 @@ function draw(target: HTMLCanvasElement, model: Group, { turns, pitch, lens }: P
   camera.setViewOffset(w, h, lens.x * w, lens.y * h, w / lens.zoom, h / lens.zoom);
   camera.updateProjectionMatrix();
   // one turn of `spin` is one full revolution; dragging right turns the front to the right
+  model.position.y = middleAt(model, yaw, tilt);
   model.rotation.x = pitch;
   model.children[0].rotation.y = yaw - turns * Math.PI * 2;
   scene.add(model);
@@ -115,12 +133,14 @@ function draw(target: HTMLCanvasElement, model: Group, { turns, pitch, lens }: P
   ctx.drawImage(renderer.domElement, 0, 0);
 }
 
-export function ProductModel({ src, yaw = 0, height = 1, spin, pitch, lens, className }: {
+export function ProductModel({ src, yaw = 0, height = 1, tilt = 0, spin, pitch, lens, className }: {
   src: string;
   /** Rotation, in radians, that brings the front of the pack to face the camera. */
   yaw?: number;
   /** Height on the shelf relative to the tallest pack (1). Keeps products in proportion to each other. */
   height?: number;
+  /** Resting tilt in radians, toward the viewer. For flat packs such as an open palette. */
+  tilt?: number;
   spin?: MotionValue<number>;
   /** Tilt in radians and zoom, for the free 3D view. */
   pitch?: MotionValue<number>;
@@ -139,10 +159,10 @@ export function ProductModel({ src, yaw = 0, height = 1, spin, pitch, lens, clas
     const paint = () => {
       if (!alive || !model) return;
       try {
-        const pose = { turns: spin?.get() ?? 0, pitch: pitch?.get() ?? 0, lens: lens?.get() ?? NO_ZOOM };
-        draw(el, model, pose, yaw, height);
+        const pose = { turns: spin?.get() ?? 0, pitch: pitch?.get() ?? tilt, lens: lens?.get() ?? NO_ZOOM };
+        draw(el, model, pose, yaw, height, tilt);
         // the shelf shadow only makes sense while the pack stands upright
-        if (shadow.current) shadow.current.style.opacity = String(pose.lens.zoom > 1 ? 0 : Math.max(0, 1 - Math.abs(pose.pitch) * 2.5));
+        if (shadow.current) shadow.current.style.opacity = String(pose.lens.zoom > 1 ? 0 : Math.max(0, 1 - Math.abs(pose.pitch - tilt) * 2.5));
         setStatus("ready");
       } catch (error) {
         console.error("ProductModel: could not render", src, error);
@@ -170,7 +190,7 @@ export function ProductModel({ src, yaw = 0, height = 1, spin, pitch, lens, clas
       observer.disconnect();
       unsubscribe.forEach((off) => off?.());
     };
-  }, [src, yaw, height, spin, pitch, lens]);
+  }, [src, yaw, height, tilt, spin, pitch, lens]);
 
   return (
     <div className={cn("relative", className)}>

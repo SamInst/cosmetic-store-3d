@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent } from "react";
 import { animate, useMotionValue, type MotionValue } from "motion/react";
 
 /** Zoom level, plus the top-left corner of the visible window as a share of the full frame. */
@@ -7,6 +7,10 @@ export const NO_ZOOM: Lens = { zoom: 1, x: 0, y: 0 };
 const MAX_ZOOM = 3;
 /** Seconds per revolution while the pack turns on its own. */
 const IDLE_TURN_SECONDS = 16;
+/** How long after the viewer is left before it starts turning again. */
+const RESUME_AFTER_MS = 900;
+/** Marks the elements that count as the viewer: the pack and its controls. */
+const REGION = "data-orbit-region";
 
 /** Dragging this many pixels is one full revolution, on both axes. */
 const TURN_PX = 380;
@@ -34,10 +38,18 @@ type Point = { x: number; y: number; t: number };
 
 /**
  * Free 3D viewing: drag on both axes with momentum, wheel and pinch zoom, arrow keys and preset views.
- * With `autoRotate` the pack turns slowly sideways until the first of those interactions.
+ * With `autoRotate` the pack turns slowly sideways. Any of those interactions pauses it, and it
+ * starts again once the mouse or the keyboard focus leaves the viewer.
  */
-export function useOrbit(spin: MotionValue<number>, reduceMotion: boolean, autoRotate: boolean) {
-  const pitch = useMotionValue(0);
+export function useOrbit(spin: MotionValue<number>, { reduceMotion, autoRotate, restPitch = 0, focusY }: {
+  reduceMotion: boolean;
+  autoRotate: boolean;
+  /** Tilt of the front, side and back views. */
+  restPitch?: number;
+  /** Vertical middle of the pack in its frame, 0..1, used when zooming with buttons or keys. */
+  focusY?: () => number;
+}) {
+  const pitch = useMotionValue(restPitch);
   const lens = useMotionValue<Lens>(NO_ZOOM);
   // no preset view is selected while the pack is turning on its own
   const [view, setView] = useState<ViewName | null>(autoRotate && !reduceMotion ? null : "front");
@@ -48,20 +60,63 @@ export function useOrbit(spin: MotionValue<number>, reduceMotion: boolean, autoR
 
   useEffect(() => lens.on("change", (value) => setZoomed(value.zoom)), [lens]);
 
-  // the slow turn that runs until the user takes over; it does not come back until the page is reopened
+  // the slow turn: it pauses while the user is in control and comes back when they leave
   const idle = useRef<{ stop: () => void } | null>(null);
+  const resumeTimer = useRef<number | undefined>(undefined);
+  const unzoom = useRef<{ stop: () => void } | null>(null);
+
+  /** Pauses the slow turn and cancels any pending return to it. */
   const stopIdle = useCallback(() => {
+    window.clearTimeout(resumeTimer.current);
+    unzoom.current?.stop();
     idle.current?.stop();
     idle.current = null;
   }, []);
 
-  useEffect(() => {
-    if (!autoRotate || reduceMotion) return;
+  const startIdle = useCallback((delay: number) => {
     const from = spin.get();
     // every repeat covers exactly one revolution, so the loop has no visible seam
-    idle.current = animate(spin, [from, from + 1], { duration: IDLE_TURN_SECONDS, ease: "linear", repeat: Infinity, delay: 0.6 });
+    idle.current = animate(spin, [from, from + 1], { duration: IDLE_TURN_SECONDS, ease: "linear", repeat: Infinity, delay });
+  }, [spin]);
+
+  useEffect(() => {
+    if (!autoRotate || reduceMotion) return;
+    startIdle(0.6);
     return stopIdle;
-  }, [spin, autoRotate, reduceMotion, stopIdle]);
+  }, [autoRotate, reduceMotion, startIdle, stopIdle]);
+
+  const cancelResume = () => window.clearTimeout(resumeTimer.current);
+
+  const scheduleResume = () => {
+    if (!autoRotate || reduceMotion) return;
+    cancelResume();
+    resumeTimer.current = window.setTimeout(() => {
+      if (idle.current || pointers.current.size > 0) return; // already turning, or still being dragged
+      spin.stop();
+      setView(null);
+      // back to the resting tilt and full size, so the turn is sideways again
+      animate(pitch, restPitch, { type: "spring", bounce: 0, duration: 0.7 });
+      const from = lens.get();
+      unzoom.current = animate(0, 1, {
+        duration: 0.5,
+        onUpdate: (k) => lens.set({ zoom: from.zoom + (1 - from.zoom) * k, x: from.x * (1 - k), y: from.y * (1 - k) }),
+      });
+      startIdle(0);
+    }, RESUME_AFTER_MS);
+  };
+
+  const region = {
+    [REGION]: true,
+    onPointerEnter: cancelResume,
+    // a finger "leaves" every time it lifts, so touch waits for the focus to move away instead
+    onPointerLeave: (e: PointerEvent<HTMLElement>) => {
+      if (e.pointerType === "mouse") scheduleResume();
+    },
+    onFocus: cancelResume,
+    onBlur: (e: FocusEvent<HTMLElement>) => {
+      if (!(e.relatedTarget instanceof Element && e.relatedTarget.closest(`[${REGION}]`))) scheduleResume();
+    },
+  };
 
   const stop = () => {
     stopIdle();
@@ -81,7 +136,8 @@ export function useOrbit(spin: MotionValue<number>, reduceMotion: boolean, autoR
   const show = (name: ViewName) => {
     setView(name);
     lens.set(NO_ZOOM);
-    goTo(VIEWS[name]);
+    const level = name !== "top" && name !== "bottom";
+    goTo({ turns: VIEWS[name].turns, pitch: level ? restPitch : VIEWS[name].pitch });
   };
 
   const rotateBy = (turns: number, tilt: number) => {
@@ -91,10 +147,10 @@ export function useOrbit(spin: MotionValue<number>, reduceMotion: boolean, autoR
     pitch.set(clamp(pitch.get() + tilt, -QUARTER, QUARTER));
   };
 
-  const zoomBy = useCallback((factor: number, sx = 0.5, sy = 0.5) => {
+  const zoomBy = useCallback((factor: number, sx = 0.5, sy = focusY?.() ?? 0.5) => {
     stopIdle();
     lens.set(zoomAt(lens.get(), lens.get().zoom * factor, sx, sy));
-  }, [lens, stopIdle]);
+  }, [lens, stopIdle, focusY]);
 
   // React's wheel listener is passive, so attach our own to stop the page scrolling while zooming
   useEffect(() => {
@@ -175,6 +231,7 @@ export function useOrbit(spin: MotionValue<number>, reduceMotion: boolean, autoR
     zoomBy,
     canZoomIn: zoomed < MAX_ZOOM,
     canZoomOut: zoomed > 1,
-    surface: { ref: setNode, onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onKeyDown },
+    region,
+    surface: { ...region, ref: setNode, onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onKeyDown },
   };
 }
