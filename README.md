@@ -1,0 +1,26 @@
+# cosmetic-store-3d
+
+A cosmetics storefront with products shown as 3D models on a shelf. Each product page has free 3D viewing (drag, zoom, preset views), a slow rotation that stops on interaction, and a hover lift.
+
+Built with React, TypeScript, Vite, Tailwind CSS, shadcn, Motion and three.js. The interface is in Brazilian Portuguese.
+
+## Run
+
+```bash
+npm install
+npm run dev
+```
+
+## Products
+
+The catalogue is in `src/data/products.ts`. Prices, some volumes and most of the product text are placeholders: check them before publishing the store.
+
+The web models are in `public/models`. To compress a new `.glb`:
+
+```bash
+npx @gltf-transform/cli optimize input.glb public/models/output.glb --compress meshopt --texture-compress webp --texture-size 2048 --simplify true --simplify-ratio 0.08 --simplify-error 0.001
+```
+
+## Credits
+
+The shelf component was designed and built by [Aakash Mehra](https://aakashmehra.com/ref/productshelf), and adapted here for 3D products.
