@@ -1,5 +1,5 @@
 /**
- * Product Shelf. Designed & built by Aakash Mehra.
+ * Product Shelf.
  *
  * A store wall of three floating shelves with twelve cosmetics, drawn to look like studio product
  * shots: cylinder shading with softbox reflections, printed type, ridged caps, thick glass bases,

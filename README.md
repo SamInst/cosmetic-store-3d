@@ -38,7 +38,3 @@ The wall is the `store-wall` class in `src/index.css`, using a seamless plaster 
 ## Bag
 
 The bag button opens `cart-view.tsx`, which lists each item with `product-card-1.tsx`. Ticked items count toward the total, and items without a price are listed separately. The bag is kept only while the page is open, and there is no checkout yet.
-
-## Credits
-
-The shelf component was designed and built by [Aakash Mehra](https://aakashmehra.com/ref/productshelf), and adapted here for 3D products.
