@@ -234,13 +234,16 @@ const [print, top, bottom] = await Promise.all([frontPrint(), topArt(), bottomAr
 const materials = {
   body: material("matte black", "#1c1d1d", 0, 0.66, 0.35),
   cap: material("ribbed black", "#202121", 0, 0.56, 0.45),
-  gold: material("polished gold", "#ecd290", 1, 0.26),
+  gold: material("polished gold", "#ecd290", 1, 0.17),
   goldShade: material("recessed gold", "#b59852", 1, 0.38),
   stone: material("yellow stone", "#e0b40c", 0.35, 0.16),
   print: material("gold print", "#ffffff", 0.6, 0.4).setBaseColorTexture(texture("front print", print)).setAlphaMode("BLEND"),
   topPlate: material("top plate", "#ffffff", 1, 0.44).setBaseColorTexture(texture("top colour", top.colour)).setNormalTexture(texture("top relief", top.normal)),
   bottomPlate: material("bottom plate", "#ffffff", 1, 0.34).setBaseColorTexture(texture("bottom colour", bottom.colour)).setNormalTexture(texture("bottom relief", bottom.normal)),
 };
+
+// every gold surface and the stone are lit by the site's gold studio
+for (const [name, m] of Object.entries(materials)) if (name !== "body" && name !== "cap") m.setExtras({ studio: true });
 
 const accessor = (type, array) => doc.createAccessor().setType(type).setArray(array).setBuffer(buffer);
 const mesh = doc.createMesh("Sceptre Bronzite");

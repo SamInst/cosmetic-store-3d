@@ -13,7 +13,7 @@ npm run dev
 
 ## Products
 
-The catalogue is in `src/data/products.ts`. Ingredient lists and directions for use are still missing, as are the foundation's shade and volume and the Sceptre perfume's price. The perfume's scent notes come from online listings, which do not all agree. Check the product claims against the packaging before publishing the store.
+The catalogue is in `src/data/products.ts`. Only the Sceptre perfume and the Isabelle La Belle spray have ingredient lists. The others are still missing, as are most directions for use, the foundation's shade and volume. The prices of the Sceptre and both Al Noble Wazeer products are made-up placeholders: replace them before selling. The spray's details come from its label. The Sceptre's ingredient list and both perfumes' scent notes come from online listings, which do not all agree. Check the product claims against the packaging before publishing the store.
 
 The web models are in `public/models`. To compress a new `.glb`:
 
@@ -22,6 +22,18 @@ npx @gltf-transform/cli optimize input.glb public/models/output.glb --compress m
 ```
 
 The Sceptre bottle is not a scan: `scripts/sceptre/build.mjs` draws it from measurements taken off photos of the real one. Change the shape or colours there, then run `node scripts/sceptre/build.mjs`. Its gold artwork is in `scripts/sceptre/art`, traced by `trace-art.mjs` from the product photos and the maker’s logo.
+
+The two Al Noble Wazeer bottles are built the same way, with scripts in `scripts/al-noble`:
+
+- `build-spray.mjs` makes the Isabelle La Belle spray from photos of it.
+- `build-lattafa.mjs` makes the Lattafa flask from one small front picture, so its depth, back and deer cap are estimates. `sculpt.mjs` shapes the deer. Compress the result afterwards, using a temporary copy as the input: `npx @gltf-transform/cli meshopt copy.glb public/models/al-noble-wazeer-lattafa.glb`.
+- `trace-art.mjs` traces the printed artwork, used by both bottles, from the spray photos.
+
+Gold looks polished because materials marked `studio` in these three bottles reflect their own set of softboxes, defined in `src/lib/gold-studio.ts`. Make a panel brighter there for more shine, or lift the dark cards for lighter gold.
+
+## Bag
+
+The bag button opens `cart-view.tsx`, which lists each item with `product-card-1.tsx`. Ticked items count toward the total, and items without a price are listed separately. The bag is kept only while the page is open, and there is no checkout yet.
 
 ## Credits
 

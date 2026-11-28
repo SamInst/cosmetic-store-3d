@@ -10,13 +10,15 @@
 import { useEffect, useRef, useState } from "react";
 import type { MotionValue } from "motion/react";
 import {
-  Box3, Color, DirectionalLight, Group, Mesh, MeshPhysicalMaterial, NeutralToneMapping, PerspectiveCamera, PMREMGenerator,
-  Scene, Vector3, WebGLRenderer,
+  Box3, Color, DataTexture, DataUtils, DirectionalLight, EquirectangularReflectionMapping, Group, HalfFloatType,
+  LinearFilter, LinearSRGBColorSpace, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, NeutralToneMapping,
+  PerspectiveCamera, PMREMGenerator, RGBAFormat, Scene, type Texture, Vector3, WebGLRenderer,
 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { NO_ZOOM, type Lens } from "@/hooks/use-orbit";
+import { studioLight } from "@/lib/gold-studio";
 import { cn } from "@/lib/utils";
 
 const FOV = 18;
@@ -25,7 +27,29 @@ const FLOOR = 14 / 300;
 /** Share of the box height taken by the pack. */
 const FILL = 0.92;
 
-type Stage = { renderer: WebGLRenderer; scene: Scene; camera: PerspectiveCamera };
+type Stage = { renderer: WebGLRenderer; scene: Scene; camera: PerspectiveCamera; gold: Texture };
+
+/** The gold studio as a panorama, prefiltered so that rougher metal reflects it more softly. */
+function goldEnvironment(pmrem: PMREMGenerator) {
+  const width = 512, height = 256;
+  const data = new Uint16Array(width * height * 4);
+  for (let j = 0; j < height; j++) {
+    const elevation = ((j + 0.5) / height - 0.5) * Math.PI;
+    for (let i = 0; i < width; i++) {
+      const around = ((i + 0.5) / width - 0.5) * 2 * Math.PI; // three.js measures this from +x toward +z
+      const light = studioLight(Math.cos(elevation) * Math.cos(around), Math.sin(elevation), Math.cos(elevation) * Math.sin(around));
+      data.set([...light, 1].map((v) => DataUtils.toHalfFloat(v)), (j * width + i) * 4);
+    }
+  }
+  const panorama = new DataTexture(data, width, height, RGBAFormat, HalfFloatType);
+  panorama.mapping = EquirectangularReflectionMapping;
+  panorama.colorSpace = LinearSRGBColorSpace;
+  panorama.magFilter = panorama.minFilter = LinearFilter;
+  panorama.needsUpdate = true;
+  const texture = pmrem.fromEquirectangular(panorama).texture;
+  panorama.dispose();
+  return texture;
+}
 
 let stage: Stage | null = null;
 function getStage(): Stage {
@@ -36,12 +60,13 @@ function getStage(): Stage {
   const pmrem = new PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.7;
+  const gold = goldEnvironment(pmrem);
   pmrem.dispose();
   // key light from the front left, like the softbox on the drawn packs
   const key = new DirectionalLight(0xffffff, 0.7);
   key.position.set(-2, 2.5, 3);
   scene.add(key);
-  stage = { renderer, scene, camera: new PerspectiveCamera(FOV, 2 / 3, 0.1, 50) };
+  stage = { renderer, scene, camera: new PerspectiveCamera(FOV, 2 / 3, 0.1, 50), gold };
   return stage;
 }
 
@@ -57,12 +82,13 @@ function loadModel(src: string) {
     job = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(src).then((gltf) => {
       const anisotropy = getStage().renderer.capabilities.getMaxAnisotropy();
       gltf.scene.traverse((node) => {
-        if (!(node instanceof Mesh) || !(node.material instanceof MeshPhysicalMaterial)) return;
+        if (!(node instanceof Mesh) || !(node.material instanceof MeshStandardMaterial)) return;
         const material = node.material;
         if (material.map) material.map.anisotropy = anisotropy; // sharper print on curved surfaces
+        if (material.userData.studio) material.envMap = getStage().gold; // bright, high-contrast reflections
         // the scanned exports double the specular colour, which washes the label out;
         // other models keep their own settings
-        if (material.specularColor.r < 1.5) return;
+        if (!(material instanceof MeshPhysicalMaterial) || material.specularColor.r < 1.5) return;
         material.specularColor = new Color(1, 1, 1);
         material.specularIntensity = 0.45;
       });

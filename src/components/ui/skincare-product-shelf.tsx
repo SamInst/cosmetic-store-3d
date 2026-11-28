@@ -7,7 +7,7 @@
  * product page and turns once, its print wrapping round the body. Drag it to turn it yourself; let go
  * and it carries your speed, then settles facing front. The page has the name, rating, price, sizes,
  * quantity, Add to Bag, delivery and the details, ingredients and how-to sections. Add to Bag updates
- * the bag in the header. Back or Escape returns the product to the same spot on the shelf.
+ * the bag in the header, which opens the bag page (see cart-view). Back or Escape returns the product to the same spot on the shelf.
  *
  * Motion follows Apple's fluid-interface rules: critically damped springs, symmetric enter and exit,
  * velocity handed off on release, and a cross-fade under prefers-reduced-motion.
@@ -18,6 +18,7 @@ import { useCallback, useEffect, useId, useRef, useState, type PointerEvent as R
 import { AnimatePresence, LayoutGroup, MotionConfig, animate, motion, useMotionValue, useIsPresent, useReducedMotion, useTransform, type MotionValue } from "motion/react";
 import { ChevronDown, ChevronLeft, Minus, Plus, ShoppingBag, Star, ZoomIn, ZoomOut } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { CartView, MAX_QUANTITY, type CartEntry, type CartLine } from "@/components/ui/cart-view";
 import { ProductModel, packCentre } from "@/components/ui/product-model";
 import { NO_ZOOM, useOrbit, type Lens, type ViewName } from "@/hooks/use-orbit";
 
@@ -514,6 +515,9 @@ const COPY = {
 export type Locale = keyof typeof COPY;
 const money = (n: number | undefined, currency: string, locale: Locale) =>
   n === undefined ? COPY[locale].onRequest : currency + n.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** Price of one unit: sizes after the first cost more. */
+const priceOf = (p: Product, size: string) => (p.price === undefined ? undefined : p.price * (p.sizes.indexOf(size) > 0 ? 1.7 : 1));
+const sameLine = (a: CartLine, b: CartLine) => a.id === b.id && a.size === b.size;
 
 // ---------- component ----------
 
@@ -548,7 +552,9 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", bran
   const cell = few ? "" : "min-w-0";
   const packWidth = few ? "max-w-[min(280px,38dvh)]" : "max-w-[min(170px,23dvh)]";
   const [openId, setOpenId] = useState(null as string | null);
-  const [bag, setBag] = useState(0);
+  const [lines, setLines] = useState([] as CartLine[]);
+  const [cartOpen, setCartOpen] = useState(false);
+  const bag = lines.reduce((total, line) => total + line.qty, 0);
   const [bump, setBump] = useState(0);
   const bagRef = useRef(null as HTMLButtonElement | null);
   // up to three shelves of four, shared out evenly: five products make shelves of three and two
@@ -572,29 +578,49 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", bran
     closing.current = true;
     window.history.back(); // the popstate listener closes the page
   }, []);
+  // the bag opens over the shelf or a product page, and going back returns there
+  const openCart = () => {
+    if (cartOpen) return;
+    window.history.pushState({ ...window.history.state, cart: true }, "");
+    setCartOpen(true);
+  };
+  const closeCart = useCallback(() => {
+    if (closing.current) return;
+    if (!window.history.state?.cart) return setCartOpen(false);
+    closing.current = true;
+    window.history.back();
+  }, []);
 
   useEffect(() => {
     // a reload keeps the entry of a product that is no longer open
-    if (window.history.state?.product) window.history.replaceState(null, "");
+    if (window.history.state?.product || window.history.state?.cart) window.history.replaceState(null, "");
     const onPop = (e: PopStateEvent) => {
       closing.current = false;
       setOpenId(e.state?.product ?? null);
+      setCartOpen(!!e.state?.cart);
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
   useEffect(() => {
-    if (!openId) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeProduct();
+    if (!openId && !cartOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && (cartOpen ? closeCart() : closeProduct());
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [openId, closeProduct]);
+  }, [openId, cartOpen, closeProduct, closeCart]);
 
-  const addToBag = (qty: number) => {
-    setBag((b) => b + qty);
+  const addToBag = (id: string, size: string, qty: number) => {
+    const added: CartLine = { id, size, qty: Math.min(MAX_QUANTITY, qty), selected: true, wishlisted: false };
+    setLines((all) => all.some((line) => sameLine(line, added))
+      ? all.map((line) => (sameLine(line, added) ? { ...line, qty: Math.min(MAX_QUANTITY, line.qty + qty), selected: true } : line))
+      : [...all, added]);
     setBump((n) => n + 1);
   };
+  const entries: CartEntry[] = lines.flatMap((line) => {
+    const product = products.find((p) => p.id === line.id);
+    return product ? [{ ...line, product, unitPrice: priceOf(product, line.size) }] : [];
+  });
 
   return (
     <div
@@ -606,6 +632,7 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", bran
         ref={bagRef}
         type="button"
         aria-label={t.bag(bag)}
+        onClick={openCart}
         className="fixed top-4 right-4 z-30 grid size-11 place-items-center rounded-xl bg-white/80 text-[#111111] shadow-[0_2px_12px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.06] backdrop-blur-xl transition-[transform,background-color] duration-100 hover:bg-white active:scale-[0.94] focus-visible:outline-2 focus-visible:outline-[#111111]"
       >
         <ShoppingBag className="size-[19px]" strokeWidth={1.6} />
@@ -667,7 +694,21 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", bran
         </main>
 
         <AnimatePresence>
-          {open && <ProductPage key={open.id} p={open} currency={currency} locale={locale} fulfilment={fulfilment ?? t.fulfilment} onClose={closeProduct} onAdd={addToBag} bagRef={bagRef} />}
+          {open && <ProductPage key={open.id} p={open} currency={currency} locale={locale} fulfilment={fulfilment ?? t.fulfilment} onClose={closeProduct} onAdd={(size, qty) => addToBag(open.id, size, qty)} bagRef={bagRef} />}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {cartOpen && (
+            <CartView
+              entries={entries}
+              locale={locale}
+              formatPrice={(value) => money(value, currency, locale)}
+              renderMedia={(p) => <ProductArt p={p} className="aspect-[2/3] h-full" />}
+              onChange={(target, changes) => setLines((all) => all.map((line) => (sameLine(line, target) ? { ...line, ...changes } : line)))}
+              onRemove={(target) => setLines((all) => all.filter((line) => !sameLine(line, target)))}
+              onClose={closeCart}
+            />
+          )}
         </AnimatePresence>
       </LayoutGroup>
       </MotionConfig>
@@ -677,7 +718,7 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", bran
 }
 
 function ProductPage({ p, currency, locale, fulfilment, onClose, onAdd, bagRef }: {
-  p: Product; currency: string; locale: Locale; fulfilment: [string, string][]; onClose: () => void; onAdd: (qty: number) => void; bagRef: RefObject<HTMLButtonElement | null>;
+  p: Product; currency: string; locale: Locale; fulfilment: [string, string][]; onClose: () => void; onAdd: (size: string, qty: number) => void; bagRef: RefObject<HTMLButtonElement | null>;
 }) {
   const t = COPY[locale];
   const reduce = useReducedMotion();
@@ -708,9 +749,9 @@ function ProductPage({ p, currency, locale, fulfilment, onClose, onAdd, bagRef }
     return () => c.stop();
   }, [spin, reduce, p.model]);
 
-  const price = p.price === undefined ? undefined : p.price * (p.sizes.indexOf(size) > 0 ? 1.7 : 1);
+  const price = priceOf(p, size);
   const add = () => {
-    onAdd(qty);
+    onAdd(size, qty);
     setAdded(true);
     bagRef.current?.animate([{ transform: "scale(1)" }, { transform: "scale(1.18)" }, { transform: "scale(1)" }], { duration: 320, easing: "ease-out" });
     setTimeout(() => setAdded(false), 1800);

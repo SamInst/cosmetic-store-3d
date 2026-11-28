@@ -4,8 +4,8 @@ import type { Product } from '@/components/ui/skincare-product-shelf'
  * The store's catalogue.
  * Prices and descriptions come from the loja-cosmetic project (src/data/produtos.js).
  * Brands, volumes and benefits were read from that project's product photos.
- * Neither source has ingredient lists or directions for use.
- * The Sceptre perfume is not in that project, see the note on its entry.
+ * Neither source has ingredient lists or directions for use, so those products point to the pack.
+ * The Sceptre perfume and the two Al Noble Wazeer products are not in that project, see the notes on their entries.
  */
 
 /** Colours are only used by the drawn packs, not by a 3D model. */
@@ -24,7 +24,7 @@ export const PRODUCTS: Product[] = [
     name: 'Sceptre Bronzite',
     short: 'Sceptre Bronzite',
     category: 'Perfume',
-    // no price yet
+    price: 189.9, // placeholder, not the real price
     sizes: ['100 ml'],
     // brand, concentration, volume and origin are stamped under the bottle
     tagline: 'Maison Alhambra. Eau de parfum cítrico e amadeirado.',
@@ -39,8 +39,54 @@ export const PRODUCTS: Product[] = [
       'Eau de parfum em spray, 100 ml',
       'Fabricado nos Emirados Árabes Unidos',
     ],
-    ingredients: seeThePack.ingredients,
+    // from online retailer listings, not the maker or the box; some listings differ
+    ingredients:
+      'Alcohol Denat., Parfum (Fragrance), Aqua (Water), Linalool, Geraniol, Citral, Citronellol, Eugenol, Coumarin, Benzyl Benzoate, Farnesol, Benzyl Salicylate, Benzyl Alcohol. A fórmula pode variar; confira a lista na embalagem.',
     howTo: 'Borrife sobre a pele. Somente para uso externo.',
+  },
+  {
+    ...unusedPackColours,
+    ...seeThePack,
+    id: 'al-noble-wazeer-lattafa',
+    kind: 'perfume',
+    // built from one small front picture, see scripts/al-noble/build-lattafa.mjs
+    model: { src: '/models/al-noble-wazeer-lattafa.glb', height: 0.94 },
+    name: 'Lattafa Al Noble Wazeer',
+    short: 'Al Noble Wazeer',
+    category: 'Perfume',
+    price: 219.9, // placeholder, not the real price
+    sizes: ['100 ml'],
+    tagline: 'Lattafa. Eau de parfum adocicado, com abertura fresca de menta.',
+    // notes most online listings agree on, not from the maker; a few list very different ones
+    description:
+      'Abre fresco com menta e cítricos, passa por um coração doce de chocolate, caramelo e frutas e termina quente e amadeirado, com âmbar e baunilha.',
+    benefits: [
+      'Notas de saída: menta, laranja, bergamota e zimbro',
+      'Notas de coração: chocolate, caramelo, pera, íris e framboesa',
+      'Notas de fundo: âmbar, baunilha, sândalo, cedro, vetiver e almíscar',
+      'Eau de parfum, 100 ml',
+    ],
+    howTo: 'Borrife sobre a pele. Somente para uso externo.',
+  },
+  {
+    ...unusedPackColours,
+    id: 'al-noble-wazeer-isabelle',
+    kind: 'mist',
+    model: { src: '/models/al-noble-wazeer-isabelle.glb', height: 0.96 },
+    name: 'Al Noble Wazeer Perfumed Spray',
+    short: 'Wazeer Body Spray',
+    category: 'Desodorante corporal',
+    price: 24.9, // placeholder, not the real price
+    sizes: ['300 ml'],
+    // everything below is from the label on the back of the bottle
+    tagline: 'Isabelle La Belle. Spray desodorante corporal perfumado.',
+    description:
+      'Spray desodorante corporal perfumado que oferece uma fragrância suave e agradável, ideal para o uso diário.',
+    benefits: ['Desodorante corporal perfumado', 'Fragrância suave e agradável', 'Para o uso diário'],
+    ingredients:
+      'Alcohol/Álcool, Aqua/Água, Dibutyl Adipate, Pentaerythrityl Tetra-di-t-butyl Hydroxyhydrocinnamate, Propylene Glycol, Xylityl Sesquicaprylate, Parfum/Perfume (Coumarin, Eugenol, Isoeugenol, Limonene, Linalool).',
+    howTo:
+      'Aplicar sobre o corpo todo (exceto rosto) a qualquer hora; pode ser reaplicado durante todo o dia. Uso externo. Mantenha longe do alcance das crianças. Em caso de irritação, suspenda o uso. Em contato com os olhos, lave com água abundante. Armazene em local fresco e arejado, longe de calor e luz excessivos.',
   },
   {
     ...unusedPackColours,
