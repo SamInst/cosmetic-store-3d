@@ -31,6 +31,10 @@ The two Al Noble Wazeer bottles are built the same way, with scripts in `scripts
 
 Gold looks polished because materials marked `studio` in these three bottles reflect their own set of softboxes, defined in `src/lib/gold-studio.ts`. Make a panel brighter there for more shine, or lift the dark cards for lighter gold.
 
+## Wall and shelves
+
+The wall is the `store-wall` class in `src/index.css`, using a seamless plaster tile drawn by `node scripts/wall/build.mjs` (change its colour or texture there). The shelves are `floating-shelf.tsx`.
+
 ## Bag
 
 The bag button opens `cart-view.tsx`, which lists each item with `product-card-1.tsx`. Ticked items count toward the total, and items without a price are listed separately. The bag is kept only while the page is open, and there is no checkout yet.

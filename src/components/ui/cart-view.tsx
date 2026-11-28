@@ -64,30 +64,31 @@ export function CartView({ entries, locale, formatPrice, renderMedia, onChange, 
       role="dialog"
       aria-modal="true"
       aria-label={t.title}
-      className="fixed inset-0 z-[35] overflow-y-auto bg-[#f3f1ed]"
+      className="fixed inset-0 z-[35] overflow-y-auto store-wall"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.25 }}
     >
       <div className="mx-auto w-full max-w-[920px] px-4 pb-12 sm:px-5">
-        <div className="flex items-center gap-3 py-4">
+        {/* the arrow and the title are one way back */}
+        <h2 className="py-4 text-[22px] font-semibold tracking-[-0.015em]">
           <button
             ref={backRef}
             type="button"
-            aria-label={t.back}
             title={t.back}
             onClick={onClose}
-            className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/80 shadow-[0_2px_12px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.06] hover:bg-white focus-visible:outline-2 focus-visible:outline-[#111111]"
+            className="-ml-2 flex h-11 cursor-pointer items-center gap-1.5 transition-opacity hover:opacity-60 focus-visible:outline-2 focus-visible:outline-[#111111]"
           >
-            <ChevronLeft className="size-5" strokeWidth={2} />
+            <ChevronLeft className="size-[22px]" strokeWidth={2} aria-hidden />
+            <span className="sr-only">{t.back}: </span>
+            {t.title}
           </button>
-          <h2 className="text-[22px] font-semibold tracking-[-0.015em]">{t.title}</h2>
-        </div>
+        </h2>
 
         {entries.length === 0 ? (
           <div className="flex flex-col items-center gap-4 py-24 text-center">
-            <p className="text-[17px] text-[#6f6a64]">{t.empty}</p>
+            <p className="text-[17px] text-[#524c44]">{t.empty}</p>
             <Button size="lg" onClick={onClose}>{t.browse}</Button>
           </div>
         ) : (

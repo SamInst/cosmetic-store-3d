@@ -18,6 +18,7 @@ import { useCallback, useEffect, useId, useRef, useState, type PointerEvent as R
 import { AnimatePresence, LayoutGroup, MotionConfig, animate, motion, useMotionValue, useIsPresent, useReducedMotion, useTransform, type MotionValue } from "motion/react";
 import { ChevronDown, ChevronLeft, Minus, Plus, ShoppingBag, Star, ZoomIn, ZoomOut } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { FloatingShelf } from "@/components/ui/floating-shelf";
 import { CartView, MAX_QUANTITY, type CartEntry, type CartLine } from "@/components/ui/cart-view";
 import { ProductModel, packCentre } from "@/components/ui/product-model";
 import { NO_ZOOM, useOrbit, type Lens, type ViewName } from "@/hooks/use-orbit";
@@ -624,10 +625,22 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", bran
 
   return (
     <div
-      className={cn("relative min-h-dvh w-full overflow-x-hidden bg-[#f3f1ed] font-sans text-[#111] antialiased", className)}
+      className={cn("store-wall relative min-h-dvh w-full overflow-x-hidden font-sans text-[#111] antialiased", className)}
     >
       {/* wordmark top left, bag top right; both float above the product page too */}
-      <div className={cn("pointer-events-none fixed top-4 left-5 z-30 flex h-11 items-center text-[13px] font-semibold tracking-[0.1em] whitespace-nowrap sm:text-[15px] sm:tracking-[0.18em] transition-[translate] duration-300 ease-out motion-reduce:transition-none", open && "translate-x-[52px]")}>{brand}</div>
+      {/* on a product page the name also leads back to the shelf */}
+      <button
+        type="button"
+        onClick={closeProduct}
+        disabled={!open}
+        title={open ? t.back : undefined}
+        className={cn(
+          "fixed top-4 left-5 z-30 flex h-11 items-center text-[13px] font-semibold tracking-[0.1em] whitespace-nowrap transition-[translate,opacity] duration-300 ease-out focus-visible:outline-2 focus-visible:outline-[#111111] enabled:cursor-pointer enabled:hover:opacity-60 motion-reduce:transition-none sm:text-[15px] sm:tracking-[0.18em]",
+          open ? "translate-x-[26px]" : "pointer-events-none",
+        )}
+      >
+        {brand}
+      </button>
       <button
         ref={bagRef}
         type="button"
@@ -675,17 +688,13 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", bran
                   </div>
                 ))}
               </div>
-              {/* floating white shelf: lit top, crisp front edge, soft shadow on the wall */}
-              <div aria-hidden className="relative -mt-[6px] h-[16px]">
-                <div className="absolute inset-x-0 top-0 h-[8px] bg-[linear-gradient(to_bottom,#e6e6ea,#fbfbfd)]" />
-                <div className="absolute inset-x-0 top-[8px] h-[8px] bg-[linear-gradient(to_bottom,#ffffff,#ececf0)] shadow-[0_1px_0_rgba(0,0,0,0.04)]" />
-                <div className="absolute inset-x-[2%] top-[16px] h-[34px] bg-[radial-gradient(50%_100%_at_50%_0%,rgba(0,0,0,0.13),transparent)]" />
-              </div>
-              <div className={cn("mt-5 gap-3 px-3 sm:gap-8 sm:px-8", rowLayout)}>
+              {/* pulled up so the packs stand in the middle of the shelf's top face */}
+              <FloatingShelf className="-mt-[15px] sm:-mt-[22px]" />
+              <div className={cn("relative mt-8 gap-3 px-3 sm:gap-8 sm:px-8", rowLayout)}>
                 {row.map((p) => (
                   <div key={p.id} className={cn("text-center", cell)} style={cellStyle}>
                     <div className="text-[13px] leading-tight font-medium sm:text-[14px]">{p.short}</div>
-                    <div className="mt-0.5 text-[12px] text-[#6f6a64] tabular-nums sm:text-[13px]">{money(p.price, currency, locale)}</div>
+                    <div className="mt-0.5 text-[12px] text-[#524c44] tabular-nums sm:text-[13px]">{money(p.price, currency, locale)}</div>
                   </div>
                 ))}
               </div>
@@ -790,7 +799,7 @@ function ProductPage({ p, currency, locale, fulfilment, onClose, onAdd, bagRef }
 
   return (
     <motion.div role="dialog" aria-modal="true" aria-label={p.name} className="fixed inset-0 z-20 overflow-y-auto">
-      <motion.div className="fixed inset-0 bg-[#f3f1ed]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} />
+      <motion.div className="store-wall fixed inset-0" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} />
       <motion.button
         ref={closeRef}
         type="button"
@@ -801,9 +810,9 @@ function ProductPage({ p, currency, locale, fulfilment, onClose, onAdd, bagRef }
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.2 }}
-        className="fixed top-4 left-4 z-30 grid size-11 place-items-center rounded-xl bg-white/80 text-[#111111] shadow-[0_2px_12px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.06] backdrop-blur-xl transition-[background-color] duration-100 hover:bg-white focus-visible:outline-2 focus-visible:outline-[#111111]"
+        className="fixed top-4 left-3 z-30 grid h-11 w-8 place-items-center text-[#111111] focus-visible:outline-2 focus-visible:outline-[#111111]"
       >
-        <ChevronLeft className="size-5" strokeWidth={2} />
+        <ChevronLeft className="size-[22px]" strokeWidth={2} />
       </motion.button>
       <div className="relative mx-auto grid min-h-full max-w-[1080px] grid-cols-1 items-center gap-8 px-5 pt-20 pb-12 md:grid-cols-[1.05fr_1fr] md:gap-14">
         {/* the product, moved over from the shelf, standing on a white surface */}
@@ -833,15 +842,16 @@ function ProductPage({ p, currency, locale, fulfilment, onClose, onAdd, bagRef }
             </motion.div>
           </motion.div>
           <motion.div
-            aria-hidden
-            className="relative -mt-[1.5%] h-[18px] w-[86%] rounded-[3px] bg-[linear-gradient(to_bottom,#ffffff,#ececf0)] shadow-[0_18px_40px_-12px_rgba(0,0,0,0.18)]"
+            className="w-[86%] -mt-[calc(2.07vh+9px)] md:-mt-[calc(2.9vh+13px)]"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.3 }}
-          />
+          >
+            <FloatingShelf />
+          </motion.div>
           {p.model && (
-            <div {...orbit.region} className="relative z-[26] mt-4 flex flex-wrap items-center justify-center gap-2">
+            <div {...orbit.region} className="relative z-[26] mt-9 flex flex-wrap items-center justify-center gap-2">
               <div role="group" aria-label={t.viewsLabel} className="flex rounded-xl border border-[#d9d4cd] bg-white p-1">
                 {(Object.keys(t.views) as ViewName[]).map((name) => (
                   <button
@@ -865,7 +875,7 @@ function ProductPage({ p, currency, locale, fulfilment, onClose, onAdd, bagRef }
               </div>
             </div>
           )}
-          <p className="mt-3 text-center text-[12px] text-[#6f6a64]">{p.model ? t.orbit : t.drag}</p>
+          <p className="mt-3 text-center text-[12px] text-[#524c44]">{p.model ? t.orbit : t.drag}</p>
         </div>
 
         <motion.div
@@ -875,11 +885,11 @@ function ProductPage({ p, currency, locale, fulfilment, onClose, onAdd, bagRef }
           transition={{ ...SPRING, delay: 0.05 }}
           className="relative z-20"
         >
-          <div className="text-[14px] text-[#6f6a64]">{p.category}</div>
+          <div className="text-[14px] text-[#524c44]">{p.category}</div>
           <h2 className="mt-1 text-[clamp(30px,4vw,40px)] leading-[1.08] font-semibold tracking-[-0.022em]">{p.name}</h2>
-          <p className="mt-2 text-[19px] leading-snug text-[#6f6a64]">{p.tagline}</p>
+          <p className="mt-2 text-[19px] leading-snug text-[#524c44]">{p.tagline}</p>
           {p.rating !== undefined && p.reviews !== undefined && (
-            <div className="mt-3 flex items-center gap-1.5 text-[14px] text-[#6f6a64]">
+            <div className="mt-3 flex items-center gap-1.5 text-[14px] text-[#524c44]">
               <span className="flex text-[#111111]" role="img" aria-label={t.rated(p.rating)}>
                 {[0, 1, 2, 3, 4].map((i) => (
                   <Star key={i} className="size-[14px]" fill={i < Math.round(p.rating!) ? INK : "transparent"} strokeWidth={1.4} />
@@ -891,7 +901,7 @@ function ProductPage({ p, currency, locale, fulfilment, onClose, onAdd, bagRef }
 
           <div className="mt-6 flex items-baseline gap-2.5 tabular-nums">
             <span className="text-[24px] font-semibold tracking-[-0.01em]">{money(price, currency, locale)}</span>
-            {p.compareAt && p.price && price && <span className="text-[17px] text-[#8f8982] line-through">{money(p.compareAt * (price / p.price), currency, locale)}</span>}
+            {p.compareAt && p.price && price && <span className="text-[17px] text-[#625b52] line-through">{money(p.compareAt * (price / p.price), currency, locale)}</span>}
           </div>
           <p className="mt-4 max-w-[54ch] text-[17px] leading-[1.47] tracking-[-0.01em] text-[#111111]/85">{p.description}</p>
 
@@ -910,7 +920,7 @@ function ProductPage({ p, currency, locale, fulfilment, onClose, onAdd, bagRef }
                   >
                     <input type="radio" name="size" value={sz} checked={on} onChange={() => setSize(sz)} className="sr-only" />
                     <span className="font-medium">{sz}</span>
-                    <span className="text-[#6f6a64] tabular-nums">{money(p.price === undefined ? undefined : p.price * (i > 0 ? 1.7 : 1), currency, locale)}</span>
+                    <span className="text-[#524c44] tabular-nums">{money(p.price === undefined ? undefined : p.price * (i > 0 ? 1.7 : 1), currency, locale)}</span>
                   </label>
                 );
               })}
@@ -939,16 +949,16 @@ function ProductPage({ p, currency, locale, fulfilment, onClose, onAdd, bagRef }
           {fulfilment.length > 0 && (
             <dl className="mt-6 grid gap-1 text-[14px] leading-snug">
               {fulfilment.map(([term, detail]) => (
-                <div key={term} className="flex gap-2"><dt className="font-semibold">{term}:</dt><dd className="text-[#6f6a64]">{detail}</dd></div>
+                <div key={term} className="flex gap-2"><dt className="font-semibold">{term}:</dt><dd className="text-[#524c44]">{detail}</dd></div>
               ))}
             </dl>
           )}
 
-          <div className="mt-8 border-t border-[#d9d4cd]">
+          <div className="mt-8 border-t border-[#a99e8f]">
             {sections.map(([title, body]) => {
               const isOpen = section === title;
               return (
-                <div key={title} className="border-b border-[#d9d4cd]">
+                <div key={title} className="border-b border-[#a99e8f]">
                   <button
                     type="button"
                     aria-expanded={isOpen}
@@ -956,7 +966,7 @@ function ProductPage({ p, currency, locale, fulfilment, onClose, onAdd, bagRef }
                     className="flex w-full items-center justify-between py-4 text-left text-[17px] font-semibold tracking-[-0.01em] focus-visible:outline-2 focus-visible:outline-[#111111]"
                   >
                     {title}
-                    <ChevronDown className={cn("size-[18px] text-[#6f6a64] transition-transform duration-300", isOpen && "rotate-180")} />
+                    <ChevronDown className={cn("size-[18px] text-[#524c44] transition-transform duration-300", isOpen && "rotate-180")} />
                   </button>
                   <AnimatePresence initial={false}>
                     {isOpen && (
