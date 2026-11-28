@@ -163,9 +163,9 @@ async function frontPrint() {
   // one even gold, a little lighter toward the top of each letter row
   for (let i = 0; i < width * height; i++) {
     const shade = 1 - (Math.floor(i / width) % 64) / 64;
-    alpha[i * 4] = 214 + 18 * shade;
-    alpha[i * 4 + 1] = 183 + 18 * shade;
-    alpha[i * 4 + 2] = 112 + 18 * shade;
+    alpha[i * 4] = 240 + 15 * shade;
+    alpha[i * 4 + 1] = 214 + 18 * shade;
+    alpha[i * 4 + 2] = 144 + 22 * shade;
   }
   return png(alpha, width, height);
 }
@@ -195,7 +195,7 @@ async function embossed(width, height, plate, raised, edge, layers) {
 const PLATE = { width: 1000, height: 930 }; // the same proportions as the plate itself
 async function topArt() {
   const w = 470, h = (w * 550) / 490;
-  return embossed(PLATE.width, PLATE.height, [214, 188, 124], [247, 227, 168], [92, 66, 18], [
+  return embossed(PLATE.width, PLATE.height, [238, 215, 152], [255, 243, 198], [122, 92, 32], [
     { input: await stamp("maison-alhambra", w, h), left: Math.round((PLATE.width - w) / 2), top: Math.round((PLATE.height - h) / 2) },
   ]);
 }
@@ -214,7 +214,7 @@ async function bottomArt() {
     </g>
     <g fill="none" stroke="#fff">${rings.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="38" stroke-width="11"/><circle cx="${x}" cy="${y}" r="18" stroke-width="7"/>`).join("")}</g>
   </svg>`;
-  return embossed(PLATE.width, PLATE.height, [194, 158, 88], [238, 212, 146], [104, 76, 28], [{ input: Buffer.from(svg), left: 0, top: 0 }]);
+  return embossed(PLATE.width, PLATE.height, [226, 195, 122], [255, 237, 180], [132, 100, 40], [{ input: Buffer.from(svg), left: 0, top: 0 }]);
 }
 
 // ---------- the .glb ----------
@@ -232,10 +232,10 @@ const material = (name, hex, metallic, roughness, shine) => {
 
 const [print, top, bottom] = await Promise.all([frontPrint(), topArt(), bottomArt()]);
 const materials = {
-  body: material("matte black", "#0b0b0c", 0, 0.62, 0.22),
-  cap: material("ribbed black", "#0e0e0f", 0, 0.52, 0.3),
-  gold: material("polished gold", "#cdac62", 1, 0.3),
-  goldShade: material("recessed gold", "#8f7336", 1, 0.42),
+  body: material("matte black", "#1c1d1d", 0, 0.66, 0.35),
+  cap: material("ribbed black", "#202121", 0, 0.56, 0.45),
+  gold: material("polished gold", "#ecd290", 1, 0.26),
+  goldShade: material("recessed gold", "#b59852", 1, 0.38),
   stone: material("yellow stone", "#e0b40c", 0.35, 0.16),
   print: material("gold print", "#ffffff", 0.6, 0.4).setBaseColorTexture(texture("front print", print)).setAlphaMode("BLEND"),
   topPlate: material("top plate", "#ffffff", 1, 0.44).setBaseColorTexture(texture("top colour", top.colour)).setNormalTexture(texture("top relief", top.normal)),
