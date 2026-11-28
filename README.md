@@ -21,6 +21,8 @@ The web models are in `public/models`. To compress a new `.glb`:
 npx @gltf-transform/cli optimize input.glb public/models/output.glb --compress meshopt --texture-compress webp --texture-size 2048 --simplify true --simplify-ratio 0.08 --simplify-error 0.001
 ```
 
+The Sceptre bottle is not a scan: `scripts/sceptre/build.mjs` draws it from measurements taken off photos of the real one. Change the shape or colours there, then run `node scripts/sceptre/build.mjs`. Its gold artwork is in `scripts/sceptre/art`, traced by `trace-art.mjs` from the product photos and the maker’s logo.
+
 ## Credits
 
 The shelf component was designed and built by [Aakash Mehra](https://aakashmehra.com/ref/productshelf), and adapted here for 3D products.

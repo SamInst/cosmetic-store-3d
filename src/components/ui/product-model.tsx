@@ -59,10 +59,12 @@ function loadModel(src: string) {
       gltf.scene.traverse((node) => {
         if (!(node instanceof Mesh) || !(node.material instanceof MeshPhysicalMaterial)) return;
         const material = node.material;
-        // this export doubles the specular colour, which washes the label out
+        if (material.map) material.map.anisotropy = anisotropy; // sharper print on curved surfaces
+        // the scanned exports double the specular colour, which washes the label out;
+        // other models keep their own settings
+        if (material.specularColor.r < 1.5) return;
         material.specularColor = new Color(1, 1, 1);
         material.specularIntensity = 0.45;
-        if (material.map) material.map.anisotropy = anisotropy; // sharper print where the tube curves
       });
       const bounds = new Box3().setFromObject(gltf.scene);
       const size = bounds.getSize(new Vector3());
