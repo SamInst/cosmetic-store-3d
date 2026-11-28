@@ -1,6 +1,6 @@
 # cosmetic-store-3d
 
-A cosmetics storefront with products shown as 3D models on a shelf. Each product page has free 3D viewing (drag, zoom, preset views), a slow rotation that pauses on interaction and resumes afterwards, and a hover lift.
+**3D Product Store**: a cosmetics and perfume storefront with products shown as 3D models on a shelf. Each product page has free 3D viewing (drag, zoom, preset views), a slow rotation that pauses on interaction and resumes afterwards, and a hover lift.
 
 Built with React, TypeScript, Vite, Tailwind CSS, shadcn, Motion and three.js. The interface is in Brazilian Portuguese.
 
@@ -13,7 +13,7 @@ npm run dev
 
 ## Products
 
-The catalogue is in `src/data/products.ts`. Ingredient lists and directions for use are still missing, as are the foundation's shade and volume. Check the product claims against the packaging before publishing the store.
+The catalogue is in `src/data/products.ts`. Ingredient lists and directions for use are still missing, as are the foundation's shade and volume and the Sceptre perfume's price. The perfume's scent notes come from online listings, which do not all agree. Check the product claims against the packaging before publishing the store.
 
 The web models are in `public/models`. To compress a new `.glb`:
 

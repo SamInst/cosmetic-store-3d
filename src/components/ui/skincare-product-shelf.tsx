@@ -15,11 +15,11 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
-import { AnimatePresence, LayoutGroup, MotionConfig, animate, motion, useMotionValue, useReducedMotion, useTransform, type MotionValue } from "motion/react";
+import { AnimatePresence, LayoutGroup, MotionConfig, animate, motion, useMotionValue, useIsPresent, useReducedMotion, useTransform, type MotionValue } from "motion/react";
 import { ChevronDown, ChevronLeft, Minus, Plus, ShoppingBag, Star, ZoomIn, ZoomOut } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ProductModel, packCentre } from "@/components/ui/product-model";
-import { useOrbit, type Lens, type ViewName } from "@/hooks/use-orbit";
+import { NO_ZOOM, useOrbit, type Lens, type ViewName } from "@/hooks/use-orbit";
 
 type Kind = "jar" | "tube" | "pump" | "dropper" | "perfume" | "mist" | "bottle" | "stick" | "lip";
 
@@ -41,7 +41,8 @@ export type Product = {
   liquid?: string;
   /** A .glb pack. When set it is shown instead of the drawing. */
   model?: { src: string; yaw?: number; height?: number; tilt?: number };
-  price: number;
+  /** Leave out while the price is not set: the store then says it is on request. */
+  price?: number;
   compareAt?: number;
   sizes: string[];
   /** Leave both out until the product has real ratings. */
@@ -486,6 +487,7 @@ function ProductDrawing({ p, spin, className }: { p: Product; spin?: MotionValue
 const COPY = {
   en: {
     bag: (n: number) => `Bag, ${n} ${n === 1 ? "item" : "items"}`,
+    onRequest: "Price on request",
     rows: ["Skincare", "Treatments and fragrance", "Body and lips"],
     back: "Shelf", drag: "Drag to turn",
     orbit: "Drag any way to rotate. Scroll or pinch to zoom.", viewer: "3D view. Arrow keys rotate, plus and minus zoom, 0 resets.",
@@ -497,6 +499,7 @@ const COPY = {
   },
   "pt-BR": {
     bag: (n: number) => `Sacola, ${n} ${n === 1 ? "item" : "itens"}`,
+    onRequest: "Preço sob consulta",
     rows: ["Prateleira 1", "Prateleira 2", "Prateleira 3"],
     back: "Prateleira", drag: "Arraste para girar",
     orbit: "Arraste em qualquer direção para girar. Role ou use dois dedos para aproximar.",
@@ -509,8 +512,8 @@ const COPY = {
   },
 };
 export type Locale = keyof typeof COPY;
-const money = (n: number, currency: string, locale: Locale) =>
-  currency + n.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (n: number | undefined, currency: string, locale: Locale) =>
+  n === undefined ? COPY[locale].onRequest : currency + n.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 // ---------- component ----------
 
@@ -542,7 +545,7 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", bran
   const few = products.length <= FEW.length ? FEW[Math.max(products.length, 1) - 1] : null;
   // with several shelves, flex rows keep a shorter shelf centred under a full one
   const rowLayout = few ? cn("grid", few.columns) : "flex justify-center";
-  const cell = few ? "" : "min-w-0 basis-1/4";
+  const cell = few ? "" : "min-w-0";
   const packWidth = few ? "max-w-[min(280px,38dvh)]" : "max-w-[min(170px,23dvh)]";
   const [openId, setOpenId] = useState(null as string | null);
   const [bag, setBag] = useState(0);
@@ -552,14 +555,41 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", bran
   const shown = products.slice(0, 12);
   const perShelf = Math.ceil(shown.length / Math.ceil(shown.length / 4));
   const rows = Array.from({ length: Math.ceil(shown.length / perShelf) || 0 }, (_, i) => shown.slice(i * perShelf, (i + 1) * perShelf));
+  // every pack gets the same share of the fullest shelf, so phones are not left with spare width
+  const cellStyle = few ? undefined : { flexBasis: `${100 / perShelf}%` };
   const open = products.find((p) => p.id === openId) ?? null;
+
+  // history.back() is not immediate: this stops a second press from leaving the site
+  const closing = useRef(false);
+
+  const openProduct = (id: string) => {
+    window.history.pushState({ product: id }, "");
+    setOpenId(id);
+  };
+  const closeProduct = useCallback(() => {
+    if (closing.current) return;
+    if (!window.history.state?.product) return setOpenId(null);
+    closing.current = true;
+    window.history.back(); // the popstate listener closes the page
+  }, []);
+
+  useEffect(() => {
+    // a reload keeps the entry of a product that is no longer open
+    if (window.history.state?.product) window.history.replaceState(null, "");
+    const onPop = (e: PopStateEvent) => {
+      closing.current = false;
+      setOpenId(e.state?.product ?? null);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
 
   useEffect(() => {
     if (!openId) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpenId(null);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeProduct();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [openId]);
+  }, [openId, closeProduct]);
 
   const addToBag = (qty: number) => {
     setBag((b) => b + qty);
@@ -571,7 +601,7 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", bran
       className={cn("relative min-h-dvh w-full overflow-x-hidden bg-[#f3f1ed] font-sans text-[#111] antialiased", className)}
     >
       {/* wordmark top left, bag top right; both float above the product page too */}
-      <div className="pointer-events-none fixed top-4 left-5 z-30 flex h-11 items-center text-[15px] font-semibold tracking-[0.18em]">{brand}</div>
+      <div className={cn("pointer-events-none fixed top-4 left-5 z-30 flex h-11 items-center text-[13px] font-semibold tracking-[0.1em] whitespace-nowrap sm:text-[15px] sm:tracking-[0.18em] transition-[translate] duration-300 ease-out motion-reduce:transition-none", open && "translate-x-[52px]")}>{brand}</div>
       <button
         ref={bagRef}
         type="button"
@@ -600,14 +630,14 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", bran
             <section key={r} aria-label={t.rows[r]} className="relative mb-14">
               <div className={cn("relative z-10 items-end gap-3 px-3 sm:gap-8 sm:px-8", rowLayout)}>
                 {row.map((p) => (
-                  <div key={p.id} className={cn("flex flex-col items-center", cell)}>
+                  <div key={p.id} className={cn("flex flex-col items-center", cell)} style={cellStyle}>
                     {openId === p.id ? (
                       <div className={cn("aspect-[2/3] w-full", packWidth)} />
                     ) : (
                       <motion.button
                         layoutId={`product-${p.id}`}
                         type="button"
-                        onClick={() => setOpenId(p.id)}
+                        onClick={() => openProduct(p.id)}
                         aria-label={`${p.name}, ${money(p.price, currency, locale)}`}
                         transition={SPRING}
                         className={cn("group/pack relative aspect-[2/3] w-full cursor-pointer rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-[#111111]", packWidth)}
@@ -626,7 +656,7 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", bran
               </div>
               <div className={cn("mt-5 gap-3 px-3 sm:gap-8 sm:px-8", rowLayout)}>
                 {row.map((p) => (
-                  <div key={p.id} className={cn("text-center", cell)}>
+                  <div key={p.id} className={cn("text-center", cell)} style={cellStyle}>
                     <div className="text-[13px] leading-tight font-medium sm:text-[14px]">{p.short}</div>
                     <div className="mt-0.5 text-[12px] text-[#6f6a64] tabular-nums sm:text-[13px]">{money(p.price, currency, locale)}</div>
                   </div>
@@ -637,7 +667,7 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", bran
         </main>
 
         <AnimatePresence>
-          {open && <ProductPage key={open.id} p={open} currency={currency} locale={locale} fulfilment={fulfilment ?? t.fulfilment} onClose={() => setOpenId(null)} onAdd={addToBag} bagRef={bagRef} />}
+          {open && <ProductPage key={open.id} p={open} currency={currency} locale={locale} fulfilment={fulfilment ?? t.fulfilment} onClose={closeProduct} onAdd={addToBag} bagRef={bagRef} />}
         </AnimatePresence>
       </LayoutGroup>
       </MotionConfig>
@@ -657,6 +687,12 @@ function ProductPage({ p, currency, locale, fulfilment, onClose, onAdd, bagRef }
     [p.model],
   );
   const orbit = useOrbit(spin, { reduceMotion: !!reduce, autoRotate: !!p.model, restPitch: p.model?.tilt, focusY });
+  // closing while zoomed in: shrink back first, so the full-screen view does not cover the way out
+  const present = useIsPresent();
+  const { lens } = orbit;
+  useEffect(() => {
+    if (!present) lens.set(NO_ZOOM);
+  }, [present, lens]);
   const [size, setSize] = useState(p.sizes[0]);
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
@@ -672,7 +708,7 @@ function ProductPage({ p, currency, locale, fulfilment, onClose, onAdd, bagRef }
     return () => c.stop();
   }, [spin, reduce, p.model]);
 
-  const price = p.price * (p.sizes.indexOf(size) > 0 ? 1.7 : 1);
+  const price = p.price === undefined ? undefined : p.price * (p.sizes.indexOf(size) > 0 ? 1.7 : 1);
   const add = () => {
     onAdd(qty);
     setAdded(true);
@@ -714,13 +750,31 @@ function ProductPage({ p, currency, locale, fulfilment, onClose, onAdd, bagRef }
   return (
     <motion.div role="dialog" aria-modal="true" aria-label={p.name} className="fixed inset-0 z-20 overflow-y-auto">
       <motion.div className="fixed inset-0 bg-[#f3f1ed]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} />
+      <motion.button
+        ref={closeRef}
+        type="button"
+        aria-label={t.back}
+        title={t.back}
+        onClick={onClose}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.2 }}
+        className="fixed top-4 left-4 z-30 grid size-11 place-items-center rounded-xl bg-white/80 text-[#111111] shadow-[0_2px_12px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.06] backdrop-blur-xl transition-[background-color] duration-100 hover:bg-white focus-visible:outline-2 focus-visible:outline-[#111111]"
+      >
+        <ChevronLeft className="size-5" strokeWidth={2} />
+      </motion.button>
       <div className="relative mx-auto grid min-h-full max-w-[1080px] grid-cols-1 items-center gap-8 px-5 pt-20 pb-12 md:grid-cols-[1.05fr_1fr] md:gap-14">
         {/* the product, moved over from the shelf, standing on a white surface */}
         <div className="relative flex flex-col items-center justify-center md:h-[calc(100dvh-7rem)]">
           <motion.div
             layoutId={`product-${p.id}`}
             transition={SPRING}
-            className="group/pack relative z-10 aspect-[2/3] h-[44vh] cursor-grab touch-none select-none rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-[#111111] active:cursor-grabbing md:h-[62vh]"
+            className={cn(
+              "group/pack relative aspect-[2/3] h-[44vh] cursor-grab touch-none select-none rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-[#111111] active:cursor-grabbing md:h-[62vh]",
+              // zoomed in, the pack covers the page, but not the view and zoom buttons
+              orbit.canZoomOut ? "z-[25]" : "z-10",
+            )}
             {...(p.model
               ? { ...orbit.surface, tabIndex: 0, role: "group", "aria-label": t.viewer }
               : { onPointerDown: onDown, onPointerMove: onMove, onPointerUp: onUp, onPointerCancel: onUp })}
@@ -746,7 +800,7 @@ function ProductPage({ p, currency, locale, fulfilment, onClose, onAdd, bagRef }
             transition={{ duration: 0.3 }}
           />
           {p.model && (
-            <div {...orbit.region} className="mt-4 flex flex-wrap items-center justify-center gap-2">
+            <div {...orbit.region} className="relative z-[26] mt-4 flex flex-wrap items-center justify-center gap-2">
               <div role="group" aria-label={t.viewsLabel} className="flex rounded-xl border border-[#d9d4cd] bg-white p-1">
                 {(Object.keys(t.views) as ViewName[]).map((name) => (
                   <button
@@ -780,14 +834,6 @@ function ProductPage({ p, currency, locale, fulfilment, onClose, onAdd, bagRef }
           transition={{ ...SPRING, delay: 0.05 }}
           className="relative z-20"
         >
-          <button
-            ref={closeRef}
-            type="button"
-            onClick={onClose}
-            className="-ml-1.5 mb-6 inline-flex items-center gap-0.5 rounded-md px-1.5 py-1 text-[15px] text-[#111111] underline-offset-4 transition-colors hover:underline focus-visible:outline-2 focus-visible:outline-[#111111]"
-          >
-            <ChevronLeft className="size-4" strokeWidth={2.2} /> {t.back}
-          </button>
           <div className="text-[14px] text-[#6f6a64]">{p.category}</div>
           <h2 className="mt-1 text-[clamp(30px,4vw,40px)] leading-[1.08] font-semibold tracking-[-0.022em]">{p.name}</h2>
           <p className="mt-2 text-[19px] leading-snug text-[#6f6a64]">{p.tagline}</p>
@@ -804,7 +850,7 @@ function ProductPage({ p, currency, locale, fulfilment, onClose, onAdd, bagRef }
 
           <div className="mt-6 flex items-baseline gap-2.5 tabular-nums">
             <span className="text-[24px] font-semibold tracking-[-0.01em]">{money(price, currency, locale)}</span>
-            {p.compareAt && <span className="text-[17px] text-[#8f8982] line-through">{money(p.compareAt * (price / p.price), currency, locale)}</span>}
+            {p.compareAt && p.price && price && <span className="text-[17px] text-[#8f8982] line-through">{money(p.compareAt * (price / p.price), currency, locale)}</span>}
           </div>
           <p className="mt-4 max-w-[54ch] text-[17px] leading-[1.47] tracking-[-0.01em] text-[#111111]/85">{p.description}</p>
 
@@ -823,7 +869,7 @@ function ProductPage({ p, currency, locale, fulfilment, onClose, onAdd, bagRef }
                   >
                     <input type="radio" name="size" value={sz} checked={on} onChange={() => setSize(sz)} className="sr-only" />
                     <span className="font-medium">{sz}</span>
-                    <span className="text-[#6f6a64] tabular-nums">{money(p.price * (i > 0 ? 1.7 : 1), currency, locale)}</span>
+                    <span className="text-[#6f6a64] tabular-nums">{money(p.price === undefined ? undefined : p.price * (i > 0 ? 1.7 : 1), currency, locale)}</span>
                   </label>
                 );
               })}

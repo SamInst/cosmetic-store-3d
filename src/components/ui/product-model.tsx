@@ -104,7 +104,37 @@ export function packCentre(src: string, yaw = 0, height = 1, tilt = 0) {
   return 1 - FLOOR - FILL * height * (model ? middleAt(model, yaw, tilt) : 0.5);
 }
 
+/**
+ * Past 1x zoom the canvas leaves its box and covers the whole screen, so the pack is not cut off.
+ * It stays a child of the viewer, so dragging, pinching and the wheel keep working anywhere on it.
+ */
+function placeCanvas(canvas: HTMLCanvasElement, full: boolean) {
+  const frame = canvas.parentElement;
+  const screen = full ? canvas.closest('[role="dialog"]') : null;
+  if (!frame || !screen) {
+    canvas.removeAttribute("style");
+    return;
+  }
+  const box = frame.getBoundingClientRect();
+  const view = screen.getBoundingClientRect();
+  Object.assign(canvas.style, {
+    left: `${view.left - box.left}px`,
+    top: `${view.top - box.top}px`,
+    width: `${screen.clientWidth}px`,
+    height: `${screen.clientHeight}px`,
+    translate: "none",
+    pointerEvents: "auto",
+    background: "#f3f1ed", // the page colour, so the text behind does not show through
+  });
+}
+
+/**
+ * The camera is set up for the pack's frame (its 2:3 box). The canvas is usually a little larger than
+ * the frame, and the whole screen when zoomed, so it is drawn as a window onto that frame's view.
+ */
 function draw(target: HTMLCanvasElement, model: Group, { turns, pitch, lens }: Pose, yaw: number, height: number, tilt: number) {
+  const frame = target.parentElement;
+  if (!frame?.offsetWidth || !frame.offsetHeight) return;
   const ratio = Math.min(window.devicePixelRatio || 1, 2);
   const w = Math.round(target.offsetWidth * ratio);
   const h = Math.round(target.offsetHeight * ratio);
@@ -117,10 +147,17 @@ function draw(target: HTMLCanvasElement, model: Group, { turns, pitch, lens }: P
   const { renderer, scene, camera } = getStage();
   renderer.setSize(w, h, false);
   const viewHeight = 1 / (FILL * height); // a shorter pack gets more air above it
-  camera.aspect = w / h;
+  const frameW = frame.offsetWidth * ratio;
+  const frameH = frame.offsetHeight * ratio;
+  camera.aspect = frameW / frameH;
   camera.position.set(0, viewHeight * (0.5 - FLOOR), viewHeight / 2 / Math.tan((FOV * Math.PI) / 360));
   // zooming crops the frame, so any part of the pack can be brought up close
-  camera.setViewOffset(w, h, lens.x * w, lens.y * h, w / lens.zoom, h / lens.zoom);
+  camera.setViewOffset(
+    frameW, frameH,
+    lens.x * frameW + (target.offsetLeft * ratio) / lens.zoom,
+    lens.y * frameH + (target.offsetTop * ratio) / lens.zoom,
+    w / lens.zoom, h / lens.zoom,
+  );
   camera.updateProjectionMatrix();
   // one turn of `spin` is one full revolution; dragging right turns the front to the right
   model.position.y = middleAt(model, yaw, tilt);
@@ -160,6 +197,7 @@ export function ProductModel({ src, yaw = 0, height = 1, tilt = 0, spin, pitch, 
       if (!alive || !model) return;
       try {
         const pose = { turns: spin?.get() ?? 0, pitch: pitch?.get() ?? tilt, lens: lens?.get() ?? NO_ZOOM };
+        placeCanvas(el, pose.lens.zoom > 1.001);
         draw(el, model, pose, yaw, height, tilt);
         // the shelf shadow only makes sense while the pack stands upright
         if (shadow.current) shadow.current.style.opacity = String(pose.lens.zoom > 1 ? 0 : Math.max(0, 1 - Math.abs(pose.pitch - tilt) * 2.5));
@@ -184,10 +222,13 @@ export function ProductModel({ src, yaw = 0, height = 1, tilt = 0, spin, pitch, 
     }
     const observer = new ResizeObserver(paint);
     observer.observe(el);
+    if (el.parentElement) observer.observe(el.parentElement);
+    window.addEventListener("resize", paint); // a full-screen canvas has a fixed pixel size
     const unsubscribe = [spin?.on("change", paint), pitch?.on("change", paint), lens?.on("change", paint)];
     return () => {
       alive = false;
       observer.disconnect();
+      window.removeEventListener("resize", paint);
       unsubscribe.forEach((off) => off?.());
     };
   }, [src, yaw, height, tilt, spin, pitch, lens]);
@@ -200,7 +241,7 @@ export function ProductModel({ src, yaw = 0, height = 1, tilt = 0, spin, pitch, 
       <canvas
         ref={canvas}
         aria-hidden
-        className="relative block size-full transition-[translate] duration-300 ease-out motion-safe:group-hover/pack:-translate-y-[5%] motion-safe:group-focus-visible/pack:-translate-y-[5%]"
+        className="pointer-events-none absolute -top-[5%] -left-[10%] block h-[110%] w-[120%] max-w-none transition-[translate] duration-300 ease-out motion-safe:group-hover/pack:-translate-y-[5%] motion-safe:group-focus-visible/pack:-translate-y-[5%]"
       />
       {status !== "ready" && (
         <span role="status" className="absolute inset-0 grid place-items-center px-2 text-center text-[13px] leading-snug text-[#6f6a64]">

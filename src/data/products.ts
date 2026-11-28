@@ -5,6 +5,7 @@ import type { Product } from '@/components/ui/skincare-product-shelf'
  * Prices and descriptions come from the loja-cosmetic project (src/data/produtos.js).
  * Brands, volumes and benefits were read from that project's product photos.
  * Neither source has ingredient lists or directions for use.
+ * The Sceptre perfume is not in that project, see the note on its entry.
  */
 
 /** Colours are only used by the drawn packs, not by a 3D model. */
@@ -15,6 +16,32 @@ const seeThePack = {
 }
 
 export const PRODUCTS: Product[] = [
+  {
+    ...unusedPackColours,
+    id: 'sceptre-bronzite',
+    kind: 'perfume',
+    model: { src: '/models/sceptre-bronzite.glb', height: 0.94 },
+    name: 'Sceptre Bronzite',
+    short: 'Sceptre Bronzite',
+    category: 'Perfume',
+    // no price yet
+    sizes: ['100 ml'],
+    // brand, concentration, volume and origin are stamped under the bottle
+    tagline: 'Maison Alhambra. Eau de parfum cítrico e amadeirado.',
+    // notes from online listings (grapefruit, Indian ginger, ambroxan), not from the maker;
+    // some retailers list different ones
+    description:
+      'Perfume de perfil cítrico e amadeirado: abre fresco com toranja, ganha um toque especiado de gengibre indiano e termina no ambroxan, com um fundo ambarado.',
+    benefits: [
+      'Notas de saída: toranja',
+      'Notas de coração: gengibre indiano',
+      'Notas de fundo: ambroxan',
+      'Eau de parfum em spray, 100 ml',
+      'Fabricado nos Emirados Árabes Unidos',
+    ],
+    ingredients: seeThePack.ingredients,
+    howTo: 'Borrife sobre a pele. Somente para uso externo.',
+  },
   {
     ...unusedPackColours,
     ...seeThePack,
@@ -84,7 +111,7 @@ export const PRODUCTS: Product[] = [
     ...seeThePack,
     id: 'base-bruna-tavares',
     kind: 'bottle',
-    model: { src: '/models/base-bruna-tavares.glb', height: 0.76 },
+    model: { src: '/models/base-bruna-tavares.glb', height: 0.84 },
     name: 'Base Bruna Tavares',
     short: 'Base Bruna Tavares',
     category: 'Base',
@@ -101,7 +128,7 @@ export const PRODUCTS: Product[] = [
     id: 'paleta-sombras-sarah',
     kind: 'jar',
     // an open, flat pack: a quarter turn faces the lid forward, and the tilt shows the shades
-    model: { src: '/models/paleta-sombras-sarah.glb', yaw: Math.PI / 2, tilt: 0.55, height: 0.42 },
+    model: { src: '/models/paleta-sombras-sarah.glb', yaw: Math.PI / 2, tilt: 0.55, height: 0.52 },
     name: "Paleta de Sombras Sarah's Beauty",
     short: "Paleta Sarah's Beauty",
     category: 'Olhos',
