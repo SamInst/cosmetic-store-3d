@@ -11,6 +11,10 @@ npm install
 npm run dev
 ```
 
+The text under the shelves is in `src/components/store-footer.tsx`; its layout is `src/components/ui/wordmark-footer.tsx`.
+
+The bag's buy button takes **no payment** and sends no order. It shows a ticket marked as a demo (`src/components/ui/payment-ticket.tsx`) and removes the bought items from the bag. Keep that notice until real payments exist.
+
 ## Products
 
 The catalogue is in `src/data/products.ts`. Only the Sceptre perfume and the Isabelle La Belle spray have ingredient lists. The others are still missing, as are most directions for use, the foundation's shade and volume. The prices of the Sceptre and both Al Noble Wazeer products are made-up placeholders: replace them before selling. The spray's details come from its label. The Sceptre's ingredient list and both perfumes' scent notes come from online listings, which do not all agree. Check the product claims against the packaging before publishing the store.

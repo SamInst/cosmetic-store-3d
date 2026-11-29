@@ -3,7 +3,7 @@
 /** The bag as a full page: one product card per line and the total of the ticked lines. */
 import { useEffect, useRef, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ChevronLeft, Minus, Plus, Trash2 } from "lucide-react";
+import { ChevronLeft, CreditCard, Minus, Plus, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { HeaderWall } from "@/components/ui/header-wall";
@@ -27,6 +27,7 @@ const TEXT = {
     include: "Include in total", favourite: (name: string) => `Mark ${name} as favourite`,
     size: "Size", each: "each", remove: "Remove", less: "Decrease quantity", more: "Increase quantity",
     total: "Total", ticked: (n: number) => `${n} ${n === 1 ? "item" : "items"} selected`,
+    buy: "Buy now", demo: "Demo: nothing will be charged.",
     unpriced: (n: number) => `Plus ${n} ${n === 1 ? "item" : "items"} with price on request`,
   },
   "pt-BR": {
@@ -34,11 +35,12 @@ const TEXT = {
     include: "Somar no total", favourite: (name: string) => `Marcar ${name} como favorito`,
     size: "Tamanho", each: "cada", remove: "Remover", less: "Diminuir quantidade", more: "Aumentar quantidade",
     total: "Total", ticked: (n: number) => `${n} ${n === 1 ? "item selecionado" : "itens selecionados"}`,
+    buy: "Finalizar compra", demo: "Demonstração: nada será cobrado.",
     unpriced: (n: number) => `Mais ${n} ${n === 1 ? "item" : "itens"} com preço sob consulta`,
   },
 };
 
-export function CartView({ entries, locale, formatPrice, renderMedia, onChange, onRemove, onClose }: {
+export function CartView({ entries, locale, formatPrice, renderMedia, onChange, onRemove, onBuy, onClose }: {
   entries: CartEntry[];
   locale: keyof typeof TEXT;
   /** Gives the "price on request" wording when the number is missing. */
@@ -46,6 +48,8 @@ export function CartView({ entries, locale, formatPrice, renderMedia, onChange, 
   renderMedia: (product: Product) => ReactNode;
   onChange: (line: CartLine, changes: Partial<CartLine>) => void;
   onRemove: (line: CartLine) => void;
+  /** Buys the ticked lines that have a price. */
+  onBuy: (bought: CartEntry[]) => void;
   onClose: () => void;
 }) {
   const t = TEXT[locale];
@@ -151,6 +155,11 @@ export function CartView({ entries, locale, formatPrice, renderMedia, onChange, 
                 {priced.length > 0 && unpriced.length > 0 && <p className="text-sm text-muted-foreground">{t.unpriced(count(unpriced))}</p>}
               </div>
             </div>
+
+            <Button className="mt-4 h-12 w-full text-[16px]" disabled={priced.length === 0} onClick={() => onBuy(priced)}>
+              <CreditCard /> {t.buy}
+            </Button>
+            <p className="mt-2 text-center text-[13px] text-[#524c44]">{t.demo}</p>
           </>
         )}
       </div>

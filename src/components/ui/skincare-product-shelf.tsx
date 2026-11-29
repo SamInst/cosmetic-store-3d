@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { FloatingShelf } from "@/components/ui/floating-shelf";
 import { CartView, MAX_QUANTITY, type CartEntry, type CartLine } from "@/components/ui/cart-view";
 import { ProductModel, packCentre } from "@/components/ui/product-model";
+import { PaymentTicket, type Ticket } from "@/components/ui/payment-ticket";
 import { HeaderWall } from "@/components/ui/header-wall";
 import { ReviewsView, type Review } from "@/components/ui/reviews-view";
 import { NO_ZOOM, useOrbit, type Lens, type ViewName } from "@/hooks/use-orbit";
@@ -545,12 +546,14 @@ export type ProductShelfProps = {
   fulfilment?: [string, string][];
   className?: string;
   children?: ReactNode;
+  /** Goes under the shelves. It is given the way to open a product. */
+  footer?: (openProduct: (id: string) => void) => ReactNode;
 };
 
 const SPRING = { type: "spring" as const, bounce: 0, duration: 0.55 };
 const INK = "#111111";
 
-export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", brand = "SKASMAN", locale = "en", fulfilment, className, children }: ProductShelfProps) {
+export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", brand = "SKASMAN", locale = "en", fulfilment, className, children, footer }: ProductShelfProps) {
   const t = COPY[locale];
   // a single row sits in the middle of the wall, with bigger packs and a shelf cut to fit
   const few = products.length <= FEW.length ? FEW[Math.max(products.length, 1) - 1] : null;
@@ -562,6 +565,7 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", bran
   const [lines, setLines] = useState([] as CartLine[]);
   const [cartOpen, setCartOpen] = useState(false);
   const [reviewsOpen, setReviewsOpen] = useState(false);
+  const [ticket, setTicket] = useState(null as Ticket | null);
   const bag = lines.reduce((total, line) => total + line.qty, 0);
   const [bump, setBump] = useState(0);
   const bagRef = useRef(null as HTMLButtonElement | null);
@@ -598,6 +602,25 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", bran
     closing.current = true;
     window.history.back();
   }, []);
+  // no payments here: buying only takes the lines out of the bag and shows a demo ticket over it
+  const buy = (bought: CartEntry[]) => {
+    if (ticket || bought.length === 0) return;
+    const now = new Date();
+    window.history.pushState({ ...window.history.state, ticket: true }, "");
+    setTicket({
+      id: String(now.getTime()),
+      amount: bought.reduce((total, e) => total + (e.unitPrice ?? 0) * e.qty, 0),
+      items: bought.reduce((total, e) => total + e.qty, 0),
+      issuedAt: now,
+    });
+    setLines((all) => all.filter((line) => !bought.some((e) => sameLine(e, line))));
+  };
+  const closeTicket = useCallback(() => {
+    if (closing.current) return;
+    if (!window.history.state?.ticket) return setTicket(null);
+    closing.current = true;
+    window.history.back();
+  }, []);
   // the bag opens over the shelf or a product page, and going back returns there
   const openCart = () => {
     if (cartOpen) return;
@@ -613,12 +636,13 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", bran
 
   useEffect(() => {
     // a reload keeps the entry of a product that is no longer open
-    if (window.history.state?.product || window.history.state?.cart || window.history.state?.reviews) window.history.replaceState(null, "");
+    if (window.history.state?.product || window.history.state?.cart || window.history.state?.reviews || window.history.state?.ticket) window.history.replaceState(null, "");
     const onPop = (e: PopStateEvent) => {
       closing.current = false;
       setOpenId(e.state?.product ?? null);
       setCartOpen(!!e.state?.cart);
       setReviewsOpen(!!e.state?.reviews);
+      if (!e.state?.ticket) setTicket(null);
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -626,10 +650,10 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", bran
 
   useEffect(() => {
     if (!openId && !cartOpen) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && (reviewsOpen ? closeReviews() : cartOpen ? closeCart() : closeProduct());
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && (ticket ? closeTicket() : reviewsOpen ? closeReviews() : cartOpen ? closeCart() : closeProduct());
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [openId, cartOpen, reviewsOpen, closeProduct, closeCart, closeReviews]);
+  }, [openId, cartOpen, reviewsOpen, ticket, closeProduct, closeCart, closeReviews, closeTicket]);
 
   const addToBag = (id: string, size: string, qty: number) => {
     const added: CartLine = { id, size, qty: Math.min(MAX_QUANTITY, qty), selected: true, wishlisted: false };
@@ -722,6 +746,7 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", bran
             </section>
           ))}
         </main>
+        {footer?.(openProduct)}
 
         <AnimatePresence>
           {open && <ProductPage key={open.id} p={open} currency={currency} locale={locale} fulfilment={fulfilment ?? t.fulfilment} onClose={closeProduct} onReviews={openReviews} onAdd={(size, qty) => addToBag(open.id, size, qty)} bagRef={bagRef} />}
@@ -734,6 +759,10 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", bran
         </AnimatePresence>
 
         <AnimatePresence>
+          {ticket && <PaymentTicket ticket={ticket} locale={locale} formatPrice={(value) => money(value, currency, locale)} onClose={closeTicket} />}
+        </AnimatePresence>
+
+        <AnimatePresence>
           {cartOpen && (
             <CartView
               entries={entries}
@@ -742,6 +771,7 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", bran
               renderMedia={(p) => <ProductArt p={p} className="aspect-[2/3] h-full" />}
               onChange={(target, changes) => setLines((all) => all.map((line) => (sameLine(line, target) ? { ...line, ...changes } : line)))}
               onRemove={(target) => setLines((all) => all.filter((line) => !sameLine(line, target)))}
+              onBuy={buy}
               onClose={closeCart}
             />
           )}
