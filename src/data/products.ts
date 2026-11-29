@@ -8,6 +8,62 @@ import type { Product } from '@/components/ui/skincare-product-shelf'
  * The Sceptre perfume and the two Al Noble Wazeer products are not in that project, see the notes on their entries.
  */
 
+/**
+ * NOT real reviews: the numbers, names and comments are invented to show the layout.
+ * They only show on the local preview (npm run dev). The built site leaves them out.
+ */
+const MOCK_REVIEWS: Record<string, [name: string, stars: number, text: string][]> = {
+  'sceptre-bronzite': [
+    ['Mariana Alves', 5, 'Amei o cheiro! Começa bem cítrico e depois fica mais amadeirado. O frasco é lindo na penteadeira.'],
+    ['Rafael Moreira', 5, 'Perfume marcante sem ser enjoativo. Uso para sair à noite e já recebi elogios.'],
+    ['Juliana Prado', 4, 'Gostei bastante da fragrância e da apresentação. Só queria que existisse um frasco menor para levar na bolsa.'],
+  ],
+  'al-noble-wazeer-lattafa': [
+    ['Camila Rocha', 5, 'Docinho na medida, com um toque fresco no começo. O frasco dourado chama muita atenção.'],
+    ['Bruno Teixeira', 5, 'Comprei para presentear e a pessoa adorou. A embalagem passa uma impressão de presente caprichado.'],
+    ['Patrícia Nunes', 4, 'Cheiro muito gostoso, mais adocicado do que eu imaginava. Combina melhor com dias frios.'],
+  ],
+  'al-noble-wazeer-isabelle': [
+    ['Larissa Gomes', 5, 'Cheirinho suave e agradável. Deixo um na bolsa e outro no banheiro.'],
+    ['Diego Martins', 4, 'Bom para o dia a dia e o frasco rende bem. A fragrância é discreta.'],
+    ['Aline Ferreira', 4, 'Gostei do perfume e do tamanho. Para levar em viagem, o frasco ocupa um pouco de espaço.'],
+  ],
+  'sabonete-rosa-mosqueta': [
+    ['Beatriz Carvalho', 5, 'Faz uma espuma gostosa e sai fácil no enxágue. Já entrou na minha rotina antes da maquiagem.'],
+    ['Fernanda Lima', 5, 'Textura leve e cheiro delicado. A bisnaga é prática de usar.'],
+    ['Gabriela Souza', 4, 'Gostei do sabonete. Um pouco já é suficiente, então parece que vai durar bastante.'],
+  ],
+  'serum-facial': [
+    ['Renata Dias', 5, 'Textura bem leve, que não pesa. O conta-gotas ajuda a usar só a quantidade certa.'],
+    ['Lucas Andrade', 4, 'Fácil de espalhar e absorve rápido. O frasco é pequeno, mas bem bonito.'],
+    ['Vanessa Ribeiro', 4, 'Gostei da sensação na hora de aplicar. Ainda estou conhecendo o produto.'],
+  ],
+  'bruma': [
+    ['Isabela Mendes', 5, 'A névoa sai bem fininha e não marca a maquiagem. Uso para finalizar.'],
+    ['Thaís Oliveira', 5, 'Refrescante e prática. Gostei muito do borrifador.'],
+    ['Priscila Castro', 4, 'Boa para os dias quentes. Só aprendi a borrifar um pouco mais de longe para espalhar melhor.'],
+  ],
+  'base-bruna-tavares': [
+    ['Amanda Barros', 5, 'Espalha fácil com a esponja e o acabamento fica bem natural.'],
+    ['Carolina Pinto', 5, 'Adorei a textura leve. Dá para construir a cobertura aos poucos.'],
+    ['Débora Freitas', 4, 'Produto muito bom. Vale conferir a cor com atenção antes de pedir.'],
+  ],
+  'paleta-sombras-sarah': [
+    ['Letícia Araújo', 5, 'Cores lindas e fáceis de combinar. Dá para fazer desde o básico até um visual de festa.'],
+    ['Natália Campos', 5, 'As sombras são macias de esfumar. Ótima para quem está aprendendo.'],
+    ['Sabrina Lopes', 4, 'Gostei da variedade de tons. Os mais claros pedem duas camadas para aparecer bem.'],
+  ],
+}
+const sampleRating = (id: string, rating: number, reviews: number) =>
+  import.meta.env.DEV
+    ? {
+        rating,
+        reviews,
+        sampleRating: true,
+        testimonials: MOCK_REVIEWS[id].map(([name, stars, text]) => ({ name, rating: stars, text })),
+      }
+    : {}
+
 /** Colours are only used by the drawn packs, not by a 3D model. */
 const unusedPackColours = { color: '#f7c9d9', cap: '#e8267d', label: '#f7c9d9', ink: '#8a1146' }
 const seeThePack = {
@@ -19,6 +75,7 @@ export const PRODUCTS: Product[] = [
   {
     ...unusedPackColours,
     id: 'sceptre-bronzite',
+    ...sampleRating('sceptre-bronzite', 4.8, 126),
     kind: 'perfume',
     model: { src: '/models/sceptre-bronzite.glb', height: 0.94 },
     name: 'Sceptre Bronzite',
@@ -48,6 +105,7 @@ export const PRODUCTS: Product[] = [
     ...unusedPackColours,
     ...seeThePack,
     id: 'al-noble-wazeer-lattafa',
+    ...sampleRating('al-noble-wazeer-lattafa', 4.7, 98),
     kind: 'perfume',
     // built from one small front picture, see scripts/al-noble/build-lattafa.mjs
     model: { src: '/models/al-noble-wazeer-lattafa.glb', height: 0.94 },
@@ -71,6 +129,7 @@ export const PRODUCTS: Product[] = [
   {
     ...unusedPackColours,
     id: 'al-noble-wazeer-isabelle',
+    ...sampleRating('al-noble-wazeer-isabelle', 4.5, 54),
     kind: 'mist',
     model: { src: '/models/al-noble-wazeer-isabelle.glb', height: 0.96 },
     name: 'Al Noble Wazeer Perfumed Spray',
@@ -92,6 +151,7 @@ export const PRODUCTS: Product[] = [
     ...unusedPackColours,
     ...seeThePack,
     id: 'sabonete-rosa-mosqueta',
+    ...sampleRating('sabonete-rosa-mosqueta', 4.6, 83),
     kind: 'tube',
     model: { src: '/models/sabonete-facial.glb' },
     name: 'Sabonete Líquido Pré Make Rosa Mosqueta',
@@ -108,6 +168,7 @@ export const PRODUCTS: Product[] = [
     ...unusedPackColours,
     ...seeThePack,
     id: 'serum-facial',
+    ...sampleRating('serum-facial', 4.4, 61),
     kind: 'dropper',
     model: { src: '/models/serum-facial.glb', height: 0.8 },
     name: 'Sérum Antiacne',
@@ -131,6 +192,7 @@ export const PRODUCTS: Product[] = [
     ...unusedPackColours,
     ...seeThePack,
     id: 'bruma',
+    ...sampleRating('bruma', 4.7, 112),
     kind: 'mist',
     // the model shows the box and the spray bottle side by side
     model: { src: '/models/bruma.glb', height: 0.88 },
@@ -156,6 +218,7 @@ export const PRODUCTS: Product[] = [
     ...unusedPackColours,
     ...seeThePack,
     id: 'base-bruna-tavares',
+    ...sampleRating('base-bruna-tavares', 4.9, 147),
     kind: 'bottle',
     model: { src: '/models/base-bruna-tavares.glb', height: 0.84 },
     name: 'Base Bruna Tavares',
@@ -172,6 +235,7 @@ export const PRODUCTS: Product[] = [
     ...unusedPackColours,
     ...seeThePack,
     id: 'paleta-sombras-sarah',
+    ...sampleRating('paleta-sombras-sarah', 4.5, 72),
     kind: 'jar',
     // an open, flat pack: a quarter turn faces the lid forward, and the tilt shows the shades
     model: { src: '/models/paleta-sombras-sarah.glb', yaw: Math.PI / 2, tilt: 0.55, height: 0.52 },

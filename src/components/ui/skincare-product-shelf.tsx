@@ -21,6 +21,8 @@ import { cn } from "@/lib/utils";
 import { FloatingShelf } from "@/components/ui/floating-shelf";
 import { CartView, MAX_QUANTITY, type CartEntry, type CartLine } from "@/components/ui/cart-view";
 import { ProductModel, packCentre } from "@/components/ui/product-model";
+import { HeaderWall } from "@/components/ui/header-wall";
+import { ReviewsView, type Review } from "@/components/ui/reviews-view";
 import { NO_ZOOM, useOrbit, type Lens, type ViewName } from "@/hooks/use-orbit";
 
 type Kind = "jar" | "tube" | "pump" | "dropper" | "perfume" | "mist" | "bottle" | "stick" | "lip";
@@ -50,6 +52,10 @@ export type Product = {
   /** Leave both out until the product has real ratings. */
   rating?: number;
   reviews?: number;
+  /** Marks the ratings and reviews as made up; the reviews page says so. */
+  sampleRating?: boolean;
+  /** Written reviews, opened by clicking the rating. */
+  testimonials?: Review[];
   tagline: string;
   description: string;
   benefits: string[];
@@ -492,7 +498,7 @@ const COPY = {
     onRequest: "Price on request",
     rows: ["Skincare", "Treatments and fragrance", "Body and lips"],
     back: "Shelf", drag: "Drag to turn",
-    orbit: "Drag any way to rotate. Scroll or pinch to zoom.", viewer: "3D view. Arrow keys rotate, plus and minus zoom, 0 resets.",
+    orbit: "Drag any way to rotate. Scroll or pinch to zoom; two fingers move it.", viewer: "3D view. Arrow keys rotate, plus and minus zoom, 0 resets.",
     views: { front: "Front", side: "Side", back: "Back", top: "Top", bottom: "Bottom" } as Record<ViewName, string>,
     viewsLabel: "Choose a view", zoomIn: "Zoom in", zoomOut: "Zoom out", rated: (r: number) => `Rated ${r} out of 5`, ratings: "ratings",
     size: "Size", less: "Decrease quantity", more: "Increase quantity", add: "Add to Bag", added: "Added to Bag",
@@ -504,7 +510,7 @@ const COPY = {
     onRequest: "Preço sob consulta",
     rows: ["Prateleira 1", "Prateleira 2", "Prateleira 3"],
     back: "Prateleira", drag: "Arraste para girar",
-    orbit: "Arraste em qualquer direção para girar. Role ou use dois dedos para aproximar.",
+    orbit: "Arraste em qualquer direção para girar. Role ou use dois dedos para aproximar e mover.",
     viewer: "Visualização 3D. As setas giram, mais e menos aproximam, 0 volta ao início.",
     views: { front: "Frente", side: "Lado", back: "Verso", top: "Topo", bottom: "Base" } as Record<ViewName, string>,
     viewsLabel: "Escolher vista", zoomIn: "Aproximar", zoomOut: "Afastar", rated: (r: number) => `Nota ${r} de 5`, ratings: "avaliações",
@@ -555,6 +561,7 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", bran
   const [openId, setOpenId] = useState(null as string | null);
   const [lines, setLines] = useState([] as CartLine[]);
   const [cartOpen, setCartOpen] = useState(false);
+  const [reviewsOpen, setReviewsOpen] = useState(false);
   const bag = lines.reduce((total, line) => total + line.qty, 0);
   const [bump, setBump] = useState(0);
   const bagRef = useRef(null as HTMLButtonElement | null);
@@ -579,6 +586,18 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", bran
     closing.current = true;
     window.history.back(); // the popstate listener closes the page
   }, []);
+  // the reviews open over a product page, with a history entry of their own
+  const openReviews = () => {
+    if (reviewsOpen) return;
+    window.history.pushState({ ...window.history.state, reviews: true }, "");
+    setReviewsOpen(true);
+  };
+  const closeReviews = useCallback(() => {
+    if (closing.current) return;
+    if (!window.history.state?.reviews) return setReviewsOpen(false);
+    closing.current = true;
+    window.history.back();
+  }, []);
   // the bag opens over the shelf or a product page, and going back returns there
   const openCart = () => {
     if (cartOpen) return;
@@ -594,11 +613,12 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", bran
 
   useEffect(() => {
     // a reload keeps the entry of a product that is no longer open
-    if (window.history.state?.product || window.history.state?.cart) window.history.replaceState(null, "");
+    if (window.history.state?.product || window.history.state?.cart || window.history.state?.reviews) window.history.replaceState(null, "");
     const onPop = (e: PopStateEvent) => {
       closing.current = false;
       setOpenId(e.state?.product ?? null);
       setCartOpen(!!e.state?.cart);
+      setReviewsOpen(!!e.state?.reviews);
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -606,10 +626,10 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", bran
 
   useEffect(() => {
     if (!openId && !cartOpen) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && (cartOpen ? closeCart() : closeProduct());
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && (reviewsOpen ? closeReviews() : cartOpen ? closeCart() : closeProduct());
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [openId, cartOpen, closeProduct, closeCart]);
+  }, [openId, cartOpen, reviewsOpen, closeProduct, closeCart, closeReviews]);
 
   const addToBag = (id: string, size: string, qty: number) => {
     const added: CartLine = { id, size, qty: Math.min(MAX_QUANTITY, qty), selected: true, wishlisted: false };
@@ -627,6 +647,7 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", bran
     <div
       className={cn("store-wall relative min-h-dvh w-full overflow-x-hidden font-sans text-[#111] antialiased", className)}
     >
+      <HeaderWall className="z-[15]" />
       {/* wordmark top left, bag top right; both float above the product page too */}
       {/* on a product page the name also leads back to the shelf */}
       <button
@@ -646,7 +667,7 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", bran
         type="button"
         aria-label={t.bag(bag)}
         onClick={openCart}
-        className="fixed top-4 right-4 z-30 grid size-11 place-items-center rounded-xl bg-white/80 text-[#111111] shadow-[0_2px_12px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.06] backdrop-blur-xl transition-[transform,background-color] duration-100 hover:bg-white active:scale-[0.94] focus-visible:outline-2 focus-visible:outline-[#111111]"
+        className="fixed top-4 right-4 z-30 grid size-11 cursor-pointer place-items-center text-[#111111] transition-[transform,opacity] duration-100 hover:opacity-60 active:scale-[0.94] focus-visible:outline-2 focus-visible:outline-[#111111]"
       >
         <ShoppingBag className="size-[19px]" strokeWidth={1.6} />
         {bag > 0 && (
@@ -664,7 +685,7 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", bran
 
       <MotionConfig reducedMotion="user">
       <LayoutGroup>
-        <main className={cn("mx-auto flex min-h-dvh w-full flex-col justify-center px-5 pt-16 pb-12", few ? few.wall : "max-w-[920px]")}>
+        <main className={cn("mx-auto flex min-h-dvh w-full flex-col justify-center px-5 pt-[72px] pb-12", few ? few.wall : "max-w-[920px]")}>
 
           {rows.map((row, r) => (
             <section key={r} aria-label={t.rows[r]} className="relative mb-14">
@@ -703,7 +724,13 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", bran
         </main>
 
         <AnimatePresence>
-          {open && <ProductPage key={open.id} p={open} currency={currency} locale={locale} fulfilment={fulfilment ?? t.fulfilment} onClose={closeProduct} onAdd={(size, qty) => addToBag(open.id, size, qty)} bagRef={bagRef} />}
+          {open && <ProductPage key={open.id} p={open} currency={currency} locale={locale} fulfilment={fulfilment ?? t.fulfilment} onClose={closeProduct} onReviews={openReviews} onAdd={(size, qty) => addToBag(open.id, size, qty)} bagRef={bagRef} />}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {reviewsOpen && open?.testimonials && (
+            <ReviewsView reviews={open.testimonials} productName={open.name} sample={open.sampleRating} locale={locale} onClose={closeReviews} />
+          )}
         </AnimatePresence>
 
         <AnimatePresence>
@@ -726,8 +753,19 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", bran
   );
 }
 
-function ProductPage({ p, currency, locale, fulfilment, onClose, onAdd, bagRef }: {
-  p: Product; currency: string; locale: Locale; fulfilment: [string, string][]; onClose: () => void; onAdd: (size: string, qty: number) => void; bagRef: RefObject<HTMLButtonElement | null>;
+/** Five stars, filled as far as the rating goes, so 4.6 does not look like 5. */
+function Stars({ value, label }: { value: number; label: string }) {
+  const row = (fill: string) => [0, 1, 2, 3, 4].map((i) => <Star key={i} className="size-[15px] shrink-0" fill={fill} strokeWidth={1.4} />);
+  return (
+    <span className="relative inline-flex text-[#111111]" role="img" aria-label={label}>
+      {row("transparent")}
+      <span className="absolute inset-y-0 left-0 flex overflow-hidden" style={{ width: `${(value / 5) * 100}%` }}>{row(INK)}</span>
+    </span>
+  );
+}
+
+function ProductPage({ p, currency, locale, fulfilment, onClose, onReviews, onAdd, bagRef }: {
+  p: Product; currency: string; locale: Locale; fulfilment: [string, string][]; onClose: () => void; onReviews: () => void; onAdd: (size: string, qty: number) => void; bagRef: RefObject<HTMLButtonElement | null>;
 }) {
   const t = COPY[locale];
   const reduce = useReducedMotion();
@@ -800,6 +838,9 @@ function ProductPage({ p, currency, locale, fulfilment, onClose, onAdd, bagRef }
   return (
     <motion.div role="dialog" aria-modal="true" aria-label={p.name} className="fixed inset-0 z-20 overflow-y-auto">
       <motion.div className="store-wall fixed inset-0" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} />
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
+        <HeaderWall className="z-[22]" />
+      </motion.div>
       <motion.button
         ref={closeRef}
         type="button"
@@ -851,7 +892,7 @@ function ProductPage({ p, currency, locale, fulfilment, onClose, onAdd, bagRef }
             <FloatingShelf />
           </motion.div>
           {p.model && (
-            <div {...orbit.region} className="relative z-[26] mt-9 flex flex-wrap items-center justify-center gap-2">
+            <div {...orbit.region} className={cn("relative mt-9 flex flex-wrap items-center justify-center gap-2", orbit.canZoomOut ? "z-[26]" : "z-10")}>
               <div role="group" aria-label={t.viewsLabel} className="flex rounded-xl border border-[#d9d4cd] bg-white p-1">
                 {(Object.keys(t.views) as ViewName[]).map((name) => (
                   <button
@@ -889,17 +930,20 @@ function ProductPage({ p, currency, locale, fulfilment, onClose, onAdd, bagRef }
           <h2 className="mt-1 text-[clamp(30px,4vw,40px)] leading-[1.08] font-semibold tracking-[-0.022em]">{p.name}</h2>
           <p className="mt-2 text-[19px] leading-snug text-[#524c44]">{p.tagline}</p>
           {p.rating !== undefined && p.reviews !== undefined && (
-            <div className="mt-3 flex items-center gap-1.5 text-[14px] text-[#524c44]">
-              <span className="flex text-[#111111]" role="img" aria-label={t.rated(p.rating)}>
-                {[0, 1, 2, 3, 4].map((i) => (
-                  <Star key={i} className="size-[14px]" fill={i < Math.round(p.rating!) ? INK : "transparent"} strokeWidth={1.4} />
-                ))}
-              </span>
-              {p.rating.toLocaleString(locale, { minimumFractionDigits: 1 })} · {p.reviews.toLocaleString(locale)} {t.ratings}
-            </div>
+            <button
+              type="button"
+              onClick={onReviews}
+              disabled={!p.testimonials?.length}
+              aria-haspopup="dialog"
+              className="mt-4 flex min-h-8 flex-wrap items-center gap-x-1.5 text-left text-[14px] text-[#524c44] tabular-nums focus-visible:outline-2 focus-visible:outline-[#111111] enabled:cursor-pointer enabled:hover:text-[#111111]"
+            >
+              <Stars value={p.rating} label={t.rated(p.rating)} />
+              <span className="font-semibold text-[#111111]" aria-hidden>{p.rating.toLocaleString(locale, { minimumFractionDigits: 1 })}</span>
+              <span className={cn(!!p.testimonials?.length && "underline underline-offset-4")}>({p.reviews.toLocaleString(locale)} {t.ratings})</span>
+            </button>
           )}
 
-          <div className="mt-6 flex items-baseline gap-2.5 tabular-nums">
+          <div className={cn("flex items-baseline gap-2.5 tabular-nums", p.rating !== undefined && p.reviews !== undefined ? "mt-1.5" : "mt-6")}>
             <span className="text-[24px] font-semibold tracking-[-0.01em]">{money(price, currency, locale)}</span>
             {p.compareAt && p.price && price && <span className="text-[17px] text-[#625b52] line-through">{money(p.compareAt * (price / p.price), currency, locale)}</span>}
           </div>
@@ -914,8 +958,8 @@ function ProductPage({ p, currency, locale, fulfilment, onClose, onAdd, bagRef }
                   <label
                     key={sz}
                     className={cn(
-                      "flex cursor-pointer items-center justify-between rounded-xl border bg-white px-4 py-3.5 text-[15px] transition-[border-color,box-shadow] duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[#111111]",
-                      on ? "border-[#111111] shadow-[0_0_0_1px_#111111]" : "border-[#d9d4cd] hover:border-[#8f8982]",
+                      "flex cursor-pointer items-center justify-between rounded-xl border px-4 py-3.5 text-[15px] transition-[border-color,box-shadow] duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[#111111]",
+                      on ? "border-[#111111] shadow-[0_0_0_1px_#111111]" : "border-[#a99e8f] hover:border-[#625b52]",
                     )}
                   >
                     <input type="radio" name="size" value={sz} checked={on} onChange={() => setSize(sz)} className="sr-only" />
@@ -940,8 +984,9 @@ function ProductPage({ p, currency, locale, fulfilment, onClose, onAdd, bagRef }
             <button
               type="button"
               onClick={add}
-              className="h-12 flex-1 rounded-[10px] bg-[#111111] text-[16px] font-medium tracking-[-0.01em] text-white transition-[background-color,transform] duration-100 hover:bg-[#000000] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
+              className="flex h-12 flex-1 items-center justify-center gap-2 rounded-[10px] bg-[#111111] text-[16px] font-medium tracking-[-0.01em] text-white transition-[background-color,transform] duration-100 hover:bg-[#000000] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
             >
+              <ShoppingBag className="size-[18px] shrink-0" strokeWidth={1.8} aria-hidden />
               <span aria-live="polite">{added ? t.added : t.add}</span>
             </button>
           </div>

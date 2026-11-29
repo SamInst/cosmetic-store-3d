@@ -15,6 +15,8 @@ npm run dev
 
 The catalogue is in `src/data/products.ts`. Only the Sceptre perfume and the Isabelle La Belle spray have ingredient lists. The others are still missing, as are most directions for use, the foundation's shade and volume. The prices of the Sceptre and both Al Noble Wazeer products are made-up placeholders: replace them before selling. The spray's details come from its label. The Sceptre's ingredient list and both perfumes' scent notes come from online listings, which do not all agree. Check the product claims against the packaging before publishing the store.
 
+The star ratings and review counts are **not real**: they are samples to show the layout. They appear only on the local preview (`npm run dev`), where the reviews page says they are examples; the built site (`npm run build`) has no stars or reviews for them. When you have real ones, replace each `sampleRating(...)` in `src/data/products.ts` with real `rating`, `reviews` and `testimonials` (`name`, `text`, `rating`; the cards that open when the rating is clicked), or delete the line to hide the stars.
+
 The web models are in `public/models`. To compress a new `.glb`:
 
 ```bash

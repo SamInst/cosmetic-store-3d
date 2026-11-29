@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { ChevronLeft, Minus, Plus, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { HeaderWall } from "@/components/ui/header-wall";
 import { ProductCard } from "@/components/ui/product-card-1";
 import type { Product } from "@/components/ui/skincare-product-shelf";
 
@@ -72,13 +73,15 @@ export function CartView({ entries, locale, formatPrice, renderMedia, onChange, 
     >
       <div className="mx-auto w-full max-w-[920px] px-4 pb-12 sm:px-5">
         {/* the arrow and the title are one way back */}
-        <h2 className="py-4 text-[22px] font-semibold tracking-[-0.015em]">
+        <HeaderWall className="z-10" />
+        {/* stays at the top while the page scrolls under it */}
+        <h2 className="pointer-events-none sticky top-0 z-20 py-4 text-[22px] font-semibold tracking-[-0.015em]">
           <button
             ref={backRef}
             type="button"
             title={t.back}
             onClick={onClose}
-            className="-ml-2 flex h-11 cursor-pointer items-center gap-1.5 transition-opacity hover:opacity-60 focus-visible:outline-2 focus-visible:outline-[#111111]"
+            className="pointer-events-auto -ml-2 flex h-11 cursor-pointer items-center gap-1.5 transition-opacity hover:opacity-60 focus-visible:outline-2 focus-visible:outline-[#111111]"
           >
             <ChevronLeft className="size-[22px]" strokeWidth={2} aria-hidden />
             <span className="sr-only">{t.back}: </span>

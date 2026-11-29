@@ -27,17 +27,23 @@ export const VIEWS = {
 };
 export type ViewName = keyof typeof VIEWS;
 
-/** Zooms so that the point at (sx, sy), in 0..1 of the frame, stays where it is. */
-function zoomAt(lens: Lens, zoom: number, sx: number, sy: number): Lens {
+/**
+ * Zooms so that what is at (sx, sy), in 0..1 of the frame, ends up at (tx, ty): the same place unless
+ * two fingers are carrying it. Zoomed in, the middle of the view can reach any edge of the pack's
+ * frame. That freedom fades out towards 1x, so the pack is always back in place there.
+ */
+function zoomAt(lens: Lens, zoom: number, sx: number, sy: number, tx = sx, ty = sy): Lens {
   const next = clamp(zoom, 1, MAX_ZOOM);
-  const move = (offset: number, s: number) => clamp(offset + s / lens.zoom - s / next, 0, 1 - 1 / next);
-  return { zoom: next, x: move(lens.x, sx), y: move(lens.y, sy) };
+  const slack = Math.min(1, (next - 1) * 2) * (0.5 / next);
+  const move = (offset: number, s: number, t: number) => clamp(offset + s / lens.zoom - t / next, -slack, 1 - 1 / next + slack);
+  return { zoom: next, x: move(lens.x, sx, tx), y: move(lens.y, sy, ty) };
 }
 
 type Point = { x: number; y: number; t: number };
 
 /**
- * Free 3D viewing: drag on both axes with momentum, wheel and pinch zoom, arrow keys and preset views.
+ * Free 3D viewing: drag on both axes with momentum, wheel and pinch zoom, two fingers to move the
+ * zoomed pack, arrow keys and preset views.
  * With `autoRotate` the pack turns slowly sideways. Any of those interactions pauses it, and it
  * starts again once the mouse or the keyboard focus leaves the viewer.
  */
@@ -57,6 +63,10 @@ export function useOrbit(spin: MotionValue<number>, { reduceMotion, autoRotate, 
   const [node, setNode] = useState<HTMLElement | null>(null);
   const pointers = useRef(new Map<number, Point>());
   const trail = useRef<Point[]>([]);
+  /** How far apart two fingers started, and the zoom at that moment. */
+  const pinch = useRef<{ spread: number; zoom: number } | null>(null);
+  /** Set by a second finger, until all are lifted, so the last one up does not turn the pack. */
+  const twoFingers = useRef(false);
 
   useEffect(() => lens.on("change", (value) => setZoomed(value.zoom)), [lens]);
 
@@ -170,6 +180,8 @@ export function useOrbit(spin: MotionValue<number>, { reduceMotion, autoRotate, 
     const point = { x: e.clientX, y: e.clientY, t: e.timeStamp };
     pointers.current.set(e.pointerId, point);
     trail.current = [point];
+    pinch.current = null;
+    twoFingers.current = pointers.current.size > 1;
   };
 
   const onPointerMove = (e: PointerEvent<HTMLElement>) => {
@@ -179,14 +191,21 @@ export function useOrbit(spin: MotionValue<number>, { reduceMotion, autoRotate, 
     const other = [...pointers.current].find(([id]) => id !== e.pointerId)?.[1];
     pointers.current.set(e.pointerId, now);
     if (other) {
-      // two fingers: pinch to zoom around the point between them
-      const was = Math.hypot(before.x - other.x, before.y - other.y);
-      const is = Math.hypot(now.x - other.x, now.y - other.y);
+      // two fingers: spread to zoom, move together to carry the pack up, down or sideways
+      const spread = (a: Point) => Math.hypot(a.x - other.x, a.y - other.y);
+      // measured from the start of the pinch: fingers report one at a time, and step by step the zoom would creep
+      if (!pinch.current && spread(before) > 0) pinch.current = { spread: spread(before), zoom: lens.get().zoom };
+      if (!pinch.current) return;
       const r = e.currentTarget.getBoundingClientRect();
-      if (was > 0) zoomBy(is / was, ((now.x + other.x) / 2 - r.left) / r.width, ((now.y + other.y) / 2 - r.top) / r.height);
+      const middle = (a: Point) => ({ x: ((a.x + other.x) / 2 - r.left) / r.width, y: ((a.y + other.y) / 2 - r.top) / r.height });
+      const from = middle(before);
+      const to = middle(now);
+      stopIdle();
+      lens.set(zoomAt(lens.get(), pinch.current.zoom * (spread(now) / pinch.current.spread), from.x, from.y, to.x, to.y));
       trail.current = [];
       return;
     }
+    if (twoFingers.current) return;
     const slow = 1 / lens.get().zoom; // finer control up close
     rotateBy((-(now.x - before.x) / TURN_PX) * slow, ((now.y - before.y) / TURN_PX) * Math.PI * 2 * slow);
     trail.current = [...trail.current.slice(-4), now];
@@ -194,6 +213,7 @@ export function useOrbit(spin: MotionValue<number>, { reduceMotion, autoRotate, 
 
   const onPointerUp = (e: PointerEvent<HTMLElement>) => {
     if (!pointers.current.delete(e.pointerId)) return;
+    pinch.current = null;
     const samples = trail.current;
     trail.current = [];
     const first = samples[0];
