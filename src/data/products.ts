@@ -10,7 +10,7 @@ import type { Product } from '@/components/ui/skincare-product-shelf'
 
 /**
  * NOT real reviews: the numbers, names and comments are invented to show the layout.
- * They only show on the local preview (npm run dev). The built site leaves them out.
+ * The published site marks them "exemplo" next to the rating, and the reviews page says they are examples.
  */
 const MOCK_REVIEWS: Record<string, [name: string, stars: number, text: string][]> = {
   'sceptre-bronzite': [
@@ -54,15 +54,12 @@ const MOCK_REVIEWS: Record<string, [name: string, stars: number, text: string][]
     ['Sabrina Lopes', 4, 'Gostei da variedade de tons. Os mais claros pedem duas camadas para aparecer bem.'],
   ],
 }
-const sampleRating = (id: string, rating: number, reviews: number) =>
-  import.meta.env.DEV
-    ? {
-        rating,
-        reviews,
-        sampleRating: true,
-        testimonials: MOCK_REVIEWS[id].map(([name, stars, text]) => ({ name, rating: stars, text })),
-      }
-    : {}
+const sampleRating = (id: string, rating: number, reviews: number) => ({
+  rating,
+  reviews,
+  sampleRating: true,
+  testimonials: MOCK_REVIEWS[id].map(([name, stars, text]) => ({ name, rating: stars, text })),
+})
 
 /** Colours are only used by the drawn packs, not by a 3D model. */
 const unusedPackColours = { color: '#f7c9d9', cap: '#e8267d', label: '#f7c9d9', ink: '#8a1146' }

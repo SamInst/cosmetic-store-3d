@@ -16,13 +16,13 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { AnimatePresence, LayoutGroup, MotionConfig, animate, motion, useMotionValue, useIsPresent, useReducedMotion, useTransform, type MotionValue } from "motion/react";
-import { ChevronDown, ChevronLeft, Minus, Plus, ShoppingBag, Star, ZoomIn, ZoomOut } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, Minus, Plus, ShoppingBag, Star, ZoomIn, ZoomOut } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { FloatingShelf } from "@/components/ui/floating-shelf";
 import { CartView, MAX_QUANTITY, type CartEntry, type CartLine } from "@/components/ui/cart-view";
 import { ProductModel, packCentre } from "@/components/ui/product-model";
 import { PaymentTicket, type Ticket } from "@/components/ui/payment-ticket";
-import { HeaderWall } from "@/components/ui/header-wall";
+import { GlassSearch, type SortOrder } from "@/components/ui/glass-search";
 import { ReviewsView, type Review } from "@/components/ui/reviews-view";
 import { NO_ZOOM, useOrbit, type Lens, type ViewName } from "@/hooks/use-orbit";
 
@@ -498,10 +498,11 @@ const COPY = {
     bag: (n: number) => `Bag, ${n} ${n === 1 ? "item" : "items"}`,
     onRequest: "Price on request",
     rows: ["Skincare", "Treatments and fragrance", "Body and lips"],
+    noResults: "No products match your search.", clearSearch: "Clear search",
     back: "Shelf", drag: "Drag to turn",
     orbit: "Drag any way to rotate. Scroll or pinch to zoom; two fingers move it.", viewer: "3D view. Arrow keys rotate, plus and minus zoom, 0 resets.",
     views: { front: "Front", side: "Side", back: "Back", top: "Top", bottom: "Bottom" } as Record<ViewName, string>,
-    viewsLabel: "Choose a view", zoomIn: "Zoom in", zoomOut: "Zoom out", rated: (r: number) => `Rated ${r} out of 5`, ratings: "ratings",
+    viewsLabel: "Choose a view", zoomIn: "Zoom in", zoomOut: "Zoom out", rated: (r: number) => `Rated ${r} out of 5`, ratings: "ratings", sample: "sample",
     size: "Size", less: "Decrease quantity", more: "Increase quantity", add: "Add to Bag", added: "Added to Bag",
     details: "Details", ingredients: "Ingredients", howTo: "How to use",
     fulfilment: [["Delivery", "Free, arrives in 2 to 3 days"], ["Pickup", "Ready today at most stores"]] as [string, string][],
@@ -510,11 +511,12 @@ const COPY = {
     bag: (n: number) => `Sacola, ${n} ${n === 1 ? "item" : "itens"}`,
     onRequest: "Preço sob consulta",
     rows: ["Prateleira 1", "Prateleira 2", "Prateleira 3"],
+    noResults: "Nenhum produto encontrado.", clearSearch: "Limpar busca",
     back: "Prateleira", drag: "Arraste para girar",
     orbit: "Arraste em qualquer direção para girar. Role ou use dois dedos para aproximar e mover.",
     viewer: "Visualização 3D. As setas giram, mais e menos aproximam, 0 volta ao início.",
     views: { front: "Frente", side: "Lado", back: "Verso", top: "Topo", bottom: "Base" } as Record<ViewName, string>,
-    viewsLabel: "Escolher vista", zoomIn: "Aproximar", zoomOut: "Afastar", rated: (r: number) => `Nota ${r} de 5`, ratings: "avaliações",
+    viewsLabel: "Escolher vista", zoomIn: "Aproximar", zoomOut: "Afastar", rated: (r: number) => `Nota ${r} de 5`, ratings: "avaliações", sample: "exemplo",
     size: "Tamanho", less: "Diminuir quantidade", more: "Aumentar quantidade", add: "Adicionar à sacola", added: "Adicionado à sacola",
     details: "Detalhes", ingredients: "Ingredientes", howTo: "Modo de usar",
     fulfilment: [] as [string, string][],
@@ -548,15 +550,38 @@ export type ProductShelfProps = {
   children?: ReactNode;
   /** Goes under the shelves. It is given the way to open a product. */
   footer?: (openProduct: (id: string) => void) => ReactNode;
+  /** Goes above the shelves. It is given the way to scroll down to them. */
+  intro?: (toShelves: () => void) => ReactNode;
 };
+
+/** Lower case and without accents, so "sabonete" finds "Sabonete" and "serum" finds "Sérum". */
+const fold = (text: string) => [...text.normalize("NFD")].filter((ch) => ch.charCodeAt(0) < 0x300 || ch.charCodeAt(0) > 0x36f).join("").toLowerCase();
 
 const SPRING = { type: "spring" as const, bounce: 0, duration: 0.55 };
 const INK = "#111111";
 
-export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", brand = "SKASMAN", locale = "en", fulfilment, className, children, footer }: ProductShelfProps) {
+export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", locale = "en", fulfilment, className, children, footer, intro }: ProductShelfProps) {
   const t = COPY[locale];
+  // the search and the filters decide which products are on the shelves
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState(null as string | null);
+  const [sort, setSort] = useState("default" as SortOrder);
+  const categories = [...new Set(products.map((p) => p.category))];
+  const words = fold(query).split(" ").filter(Boolean);
+  const matching = products
+    .filter((p) => category === null || p.category === category)
+    .filter((p) => {
+      const text = fold([p.name, p.short, p.category, p.tagline, ...p.benefits].join(" "));
+      return words.every((word) => text.includes(word));
+    });
+  const visible = sort === "default" ? matching : [...matching].sort((a, b) => ((a.price ?? Infinity) - (b.price ?? Infinity)) * (sort === "asc" ? 1 : -1));
+  const clearSearch = () => {
+    setQuery("");
+    setCategory(null);
+    setSort("default");
+  };
   // a single row sits in the middle of the wall, with bigger packs and a shelf cut to fit
-  const few = products.length <= FEW.length ? FEW[Math.max(products.length, 1) - 1] : null;
+  const few = visible.length <= FEW.length ? FEW[Math.max(visible.length, 1) - 1] : null;
   // with several shelves, flex rows keep a shorter shelf centred under a full one
   const rowLayout = few ? cn("grid", few.columns) : "flex justify-center";
   const cell = few ? "" : "min-w-0";
@@ -570,12 +595,18 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", bran
   const [bump, setBump] = useState(0);
   const bagRef = useRef(null as HTMLButtonElement | null);
   // up to three shelves of four, shared out evenly: five products make shelves of three and two
-  const shown = products.slice(0, 12);
+  const shown = visible.slice(0, 12);
   const perShelf = Math.ceil(shown.length / Math.ceil(shown.length / 4));
   const rows = Array.from({ length: Math.ceil(shown.length / perShelf) || 0 }, (_, i) => shown.slice(i * perShelf, (i + 1) * perShelf));
   // every pack gets the same share of the fullest shelf, so phones are not left with spare width
   const cellStyle = few ? undefined : { flexBasis: `${100 / perShelf}%` };
   const open = products.find((p) => p.id === openId) ?? null;
+
+  const toShelves = useCallback(() => document.getElementById("vitrine")?.scrollIntoView({ behavior: "smooth", block: "start" }), []);
+  const searching = query !== "" || category !== null || sort !== "default";
+  useEffect(() => {
+    if (searching) document.getElementById("vitrine")?.scrollIntoView({ block: "start" });
+  }, [searching, query, category, sort]);
 
   // history.back() is not immediate: this stops a second press from leaving the site
   const closing = useRef(false);
@@ -656,9 +687,9 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", bran
   }, [openId, cartOpen, reviewsOpen, ticket, closeProduct, closeCart, closeReviews, closeTicket]);
 
   const addToBag = (id: string, size: string, qty: number) => {
-    const added: CartLine = { id, size, qty: Math.min(MAX_QUANTITY, qty), selected: true, wishlisted: false };
+    const added: CartLine = { id, size, qty: Math.min(MAX_QUANTITY, qty) };
     setLines((all) => all.some((line) => sameLine(line, added))
-      ? all.map((line) => (sameLine(line, added) ? { ...line, qty: Math.min(MAX_QUANTITY, line.qty + qty), selected: true } : line))
+      ? all.map((line) => (sameLine(line, added) ? { ...line, qty: Math.min(MAX_QUANTITY, line.qty + qty) } : line))
       : [...all, added]);
     setBump((n) => n + 1);
   };
@@ -671,29 +702,33 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", bran
     <div
       className={cn("store-wall relative min-h-dvh w-full overflow-x-hidden font-sans text-[#111] antialiased", className)}
     >
-      <HeaderWall className="z-[15]" />
-      {/* wordmark top left, bag top right; both float above the product page too */}
-      {/* on a product page the name also leads back to the shelf */}
-      <button
-        type="button"
-        onClick={closeProduct}
-        disabled={!open}
-        title={open ? t.back : undefined}
-        className={cn(
-          "fixed top-4 left-5 z-30 flex h-11 items-center text-[13px] font-semibold tracking-[0.1em] whitespace-nowrap transition-[translate,opacity] duration-300 ease-out focus-visible:outline-2 focus-visible:outline-[#111111] enabled:cursor-pointer enabled:hover:opacity-60 motion-reduce:transition-none sm:text-[15px] sm:tracking-[0.18em]",
-          open ? "translate-x-[26px]" : "pointer-events-none",
-        )}
-      >
-        {brand}
-      </button>
+      <GlassSearch
+        query={query}
+        onQueryChange={setQuery}
+        categories={categories}
+        category={category}
+        onCategoryChange={setCategory}
+        sort={sort}
+        onSortChange={setSort}
+        count={visible.length}
+        total={products.length}
+        locale={locale}
+        hidden={!!open}
+      />
       <button
         ref={bagRef}
         type="button"
         aria-label={t.bag(bag)}
         onClick={openCart}
-        className="fixed top-4 right-4 z-30 grid size-11 cursor-pointer place-items-center text-[#111111] transition-[transform,opacity] duration-100 hover:opacity-60 active:scale-[0.94] focus-visible:outline-2 focus-visible:outline-[#111111]"
+        className={cn(
+          "fixed top-4 z-30 grid size-11 cursor-pointer place-items-center text-[#111111] transition-[transform,opacity] duration-100 hover:opacity-60 active:scale-[0.94] focus-visible:outline-2 focus-visible:outline-[#111111]",
+          // on a product page the bag has a glass circle of its own; otherwise it sits in the search's capsule
+          open
+            ? "right-4 glass rounded-full"
+            : "right-4 md:right-auto md:left-[calc(50%_+_min(220px,_(100vw_-_520px)_/_2))]",
+        )}
       >
-        <ShoppingBag className="size-[19px]" strokeWidth={1.6} />
+        <ShoppingBag className="size-[19px]" strokeWidth={1.8} />
         {bag > 0 && (
           <motion.span
             key={bump}
@@ -709,7 +744,17 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", bran
 
       <MotionConfig reducedMotion="user">
       <LayoutGroup>
-        <main className={cn("mx-auto flex min-h-dvh w-full flex-col justify-center px-5 pt-[72px] pb-12", few ? few.wall : "max-w-[920px]")}>
+        {intro?.(toShelves)}
+        <main id="vitrine" className={cn("mx-auto flex w-full scroll-mt-16 flex-col justify-start px-5 pt-6 pb-12", few ? few.wall : "max-w-[920px]")}>
+
+          {shown.length === 0 && (
+            <div role="status" className="flex flex-col items-center gap-4 py-24 text-center">
+              <p className="text-[17px] text-[#6c6c70]">{t.noResults}</p>
+              <button type="button" onClick={clearSearch} className="glass glass-dark h-11 cursor-pointer rounded-full px-5 text-[15px] font-medium text-white transition-transform active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]">
+                {t.clearSearch}
+              </button>
+            </div>
+          )}
 
           {rows.map((row, r) => (
             <section key={r} aria-label={t.rows[r]} className="relative mb-14">
@@ -739,7 +784,7 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", bran
                 {row.map((p) => (
                   <div key={p.id} className={cn("text-center", cell)} style={cellStyle}>
                     <div className="text-[13px] leading-tight font-medium sm:text-[14px]">{p.short}</div>
-                    <div className="mt-0.5 text-[12px] text-[#524c44] tabular-nums sm:text-[13px]">{money(p.price, currency, locale)}</div>
+                    <div className="mt-0.5 text-[12px] text-[#6c6c70] tabular-nums sm:text-[13px]">{money(p.price, currency, locale)}</div>
                   </div>
                 ))}
               </div>
@@ -868,9 +913,6 @@ function ProductPage({ p, currency, locale, fulfilment, onClose, onReviews, onAd
   return (
     <motion.div role="dialog" aria-modal="true" aria-label={p.name} className="fixed inset-0 z-20 overflow-y-auto">
       <motion.div className="store-wall fixed inset-0" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} />
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
-        <HeaderWall className="z-[22]" />
-      </motion.div>
       <motion.button
         ref={closeRef}
         type="button"
@@ -881,7 +923,7 @@ function ProductPage({ p, currency, locale, fulfilment, onClose, onReviews, onAd
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.2 }}
-        className="fixed top-4 left-3 z-30 grid h-11 w-8 place-items-center text-[#111111] focus-visible:outline-2 focus-visible:outline-[#111111]"
+        className="glass fixed top-4 left-3 z-30 grid size-11 cursor-pointer place-items-center rounded-full text-[#111111] focus-visible:[--glass-opacity:0.45] focus-visible:outline-none"
       >
         <ChevronLeft className="size-[22px]" strokeWidth={2} />
       </motion.button>
@@ -923,30 +965,30 @@ function ProductPage({ p, currency, locale, fulfilment, onClose, onReviews, onAd
           </motion.div>
           {p.model && (
             <div {...orbit.region} className={cn("relative mt-9 flex flex-wrap items-center justify-center gap-2", orbit.canZoomOut ? "z-[26]" : "z-10")}>
-              <div role="group" aria-label={t.viewsLabel} className="flex rounded-xl border border-[#d9d4cd] bg-white p-1">
+              <div role="group" aria-label={t.viewsLabel} className="glass flex rounded-full p-1">
                 {(Object.keys(t.views) as ViewName[]).map((name) => (
                   <button
                     key={name}
                     type="button"
                     aria-pressed={orbit.view === name}
                     onClick={() => orbit.show(name)}
-                    className="rounded-lg px-2.5 py-1.5 text-[13px] transition-colors hover:bg-black/[0.06] focus-visible:outline-2 focus-visible:outline-[#111111] aria-pressed:bg-[#111111] aria-pressed:text-white"
+                    className="rounded-full px-3 py-1.5 text-[13px] transition-colors hover:bg-white/50 focus-visible:outline-2 focus-visible:outline-[#111111] aria-pressed:bg-[#060608] aria-pressed:bg-[linear-gradient(180deg,rgb(255_255_255/0.3),rgb(255_255_255/0.06)_47%,transparent_50%)] aria-pressed:text-white aria-pressed:backdrop-blur-md aria-pressed:shadow-[inset_0_0_0_0.75px_rgb(255_255_255/0.3),inset_0_1px_1px_rgb(255_255_255/0.45)]"
                   >
                     {t.views[name]}
                   </button>
                 ))}
               </div>
-              <div className="flex rounded-xl border border-[#d9d4cd] bg-white p-1">
-                <button type="button" aria-label={t.zoomOut} onClick={() => orbit.zoomBy(0.8)} disabled={!orbit.canZoomOut} className="grid size-[31.5px] place-items-center rounded-lg hover:bg-black/[0.06] focus-visible:outline-2 focus-visible:outline-[#111111] disabled:text-[#d9d4cd] disabled:hover:bg-transparent">
+              <div className="glass flex rounded-full p-1">
+                <button type="button" aria-label={t.zoomOut} onClick={() => orbit.zoomBy(0.8)} disabled={!orbit.canZoomOut} className="grid size-[31.5px] place-items-center rounded-full hover:bg-white/50 focus-visible:outline-2 focus-visible:outline-[#111111] disabled:text-[#d1d1d6] disabled:hover:bg-transparent">
                   <ZoomOut className="size-4" />
                 </button>
-                <button type="button" aria-label={t.zoomIn} onClick={() => orbit.zoomBy(1.25)} disabled={!orbit.canZoomIn} className="grid size-[31.5px] place-items-center rounded-lg hover:bg-black/[0.06] focus-visible:outline-2 focus-visible:outline-[#111111] disabled:text-[#d9d4cd] disabled:hover:bg-transparent">
+                <button type="button" aria-label={t.zoomIn} onClick={() => orbit.zoomBy(1.25)} disabled={!orbit.canZoomIn} className="grid size-[31.5px] place-items-center rounded-full hover:bg-white/50 focus-visible:outline-2 focus-visible:outline-[#111111] disabled:text-[#d1d1d6] disabled:hover:bg-transparent">
                   <ZoomIn className="size-4" />
                 </button>
               </div>
             </div>
           )}
-          <p className="mt-3 text-center text-[12px] text-[#524c44]">{p.model ? t.orbit : t.drag}</p>
+          <p className="mt-3 text-center text-[12px] text-[#6c6c70]">{p.model ? t.orbit : t.drag}</p>
         </div>
 
         <motion.div
@@ -956,65 +998,70 @@ function ProductPage({ p, currency, locale, fulfilment, onClose, onReviews, onAd
           transition={{ ...SPRING, delay: 0.05 }}
           className="relative z-20"
         >
-          <div className="text-[14px] text-[#524c44]">{p.category}</div>
+          <div className="text-[14px] text-[#6c6c70]">{p.category}</div>
           <h2 className="mt-1 text-[clamp(30px,4vw,40px)] leading-[1.08] font-semibold tracking-[-0.022em]">{p.name}</h2>
-          <p className="mt-2 text-[19px] leading-snug text-[#524c44]">{p.tagline}</p>
+          <p className="mt-2 text-[19px] leading-snug text-[#6c6c70]">{p.tagline}</p>
           {p.rating !== undefined && p.reviews !== undefined && (
             <button
               type="button"
               onClick={onReviews}
               disabled={!p.testimonials?.length}
               aria-haspopup="dialog"
-              className="mt-4 flex min-h-8 flex-wrap items-center gap-x-1.5 text-left text-[14px] text-[#524c44] tabular-nums focus-visible:outline-2 focus-visible:outline-[#111111] enabled:cursor-pointer enabled:hover:text-[#111111]"
+              className="mt-4 flex min-h-8 flex-wrap items-center gap-x-1.5 text-left text-[14px] text-[#6c6c70] tabular-nums focus-visible:outline-2 focus-visible:outline-[#111111] enabled:cursor-pointer enabled:hover:text-[#111111]"
             >
               <Stars value={p.rating} label={t.rated(p.rating)} />
               <span className="font-semibold text-[#111111]" aria-hidden>{p.rating.toLocaleString(locale, { minimumFractionDigits: 1 })}</span>
               <span className={cn(!!p.testimonials?.length && "underline underline-offset-4")}>({p.reviews.toLocaleString(locale)} {t.ratings})</span>
+              {/* made-up ratings are marked on the published site, so no shopper takes them for real ones */}
+              {p.sampleRating && !import.meta.env.DEV && <span>· {t.sample}</span>}
             </button>
           )}
 
           <div className={cn("flex items-baseline gap-2.5 tabular-nums", p.rating !== undefined && p.reviews !== undefined ? "mt-1.5" : "mt-6")}>
             <span className="text-[24px] font-semibold tracking-[-0.01em]">{money(price, currency, locale)}</span>
-            {p.compareAt && p.price && price && <span className="text-[17px] text-[#625b52] line-through">{money(p.compareAt * (price / p.price), currency, locale)}</span>}
+            {p.compareAt && p.price && price && <span className="text-[17px] text-[#6c6c70] line-through">{money(p.compareAt * (price / p.price), currency, locale)}</span>}
           </div>
           <p className="mt-4 max-w-[54ch] text-[17px] leading-[1.47] tracking-[-0.01em] text-[#111111]/85">{p.description}</p>
 
           <fieldset className="mt-7">
             <legend className="mb-2.5 text-[17px] font-semibold tracking-[-0.01em]">{t.size}</legend>
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               {p.sizes.map((sz, i) => {
                 const on = size === sz;
                 return (
                   <label
                     key={sz}
                     className={cn(
-                      "flex cursor-pointer items-center justify-between rounded-xl border px-4 py-3.5 text-[15px] transition-[border-color,box-shadow] duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[#111111]",
-                      on ? "border-[#111111] shadow-[0_0_0_1px_#111111]" : "border-[#a99e8f] hover:border-[#625b52]",
+                      "flex cursor-pointer items-center justify-between rounded-2xl px-4 py-3.5 text-[15px] transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[#111111]",
+                      on ? "glass [--glass-opacity:0.7]" : "glass hover:[--glass-opacity:0.4]",
                     )}
                   >
                     <input type="radio" name="size" value={sz} checked={on} onChange={() => setSize(sz)} className="sr-only" />
-                    <span className="font-medium">{sz}</span>
-                    <span className="text-[#524c44] tabular-nums">{money(p.price === undefined ? undefined : p.price * (i > 0 ? 1.7 : 1), currency, locale)}</span>
+                    <span className={cn("flex items-center gap-2", on ? "font-semibold" : "font-medium")}>
+                      <Check className={cn("size-4", !on && "invisible")} strokeWidth={2.4} aria-hidden />
+                      {sz}
+                    </span>
+                    {p.sizes.length > 1 && <span className="text-[#6c6c70] tabular-nums">{money(p.price === undefined ? undefined : p.price * (i > 0 ? 1.7 : 1), currency, locale)}</span>}
                   </label>
                 );
               })}
             </div>
           </fieldset>
 
-          <div className="mt-7 flex items-stretch gap-3">
-            <div className="flex items-center rounded-xl border border-[#d9d4cd] bg-white">
-              <button type="button" aria-label={t.less} onClick={() => setQty((q) => Math.max(1, q - 1))} className="grid h-full w-11 place-items-center rounded-l-xl text-[#111111] transition-colors active:bg-black/[0.06] disabled:text-[#d9d4cd]" disabled={qty === 1}>
+          <div className="mt-7 flex flex-wrap items-stretch gap-3">
+            <div className="glass flex items-center rounded-full">
+              <button type="button" aria-label={t.less} onClick={() => setQty((q) => Math.max(1, q - 1))} className="grid h-full w-11 place-items-center rounded-l-full text-[#111111] transition-colors active:bg-black/[0.06] disabled:text-[#d1d1d6]" disabled={qty === 1}>
                 <Minus className="size-4" />
               </button>
               <span className="w-7 text-center text-[17px] tabular-nums" aria-live="polite">{qty}</span>
-              <button type="button" aria-label={t.more} onClick={() => setQty((q) => Math.min(9, q + 1))} className="grid h-full w-11 place-items-center rounded-r-xl text-[#111111] transition-colors active:bg-black/[0.06]">
+              <button type="button" aria-label={t.more} onClick={() => setQty((q) => Math.min(9, q + 1))} className="grid h-full w-11 place-items-center rounded-r-full text-[#111111] transition-colors active:bg-black/[0.06]">
                 <Plus className="size-4" />
               </button>
             </div>
             <button
               type="button"
               onClick={add}
-              className="flex h-12 flex-1 items-center justify-center gap-2 rounded-[10px] bg-[#111111] text-[16px] font-medium tracking-[-0.01em] text-white transition-[background-color,transform] duration-100 hover:bg-[#000000] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
+              className="glass glass-dark flex h-12 min-w-[11rem] flex-1 items-center justify-center gap-2 rounded-full text-[16px] whitespace-nowrap font-medium tracking-[-0.01em] text-white transition-transform duration-100 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
             >
               <ShoppingBag className="size-[18px] shrink-0" strokeWidth={1.8} aria-hidden />
               <span aria-live="polite">{added ? t.added : t.add}</span>
@@ -1024,16 +1071,16 @@ function ProductPage({ p, currency, locale, fulfilment, onClose, onReviews, onAd
           {fulfilment.length > 0 && (
             <dl className="mt-6 grid gap-1 text-[14px] leading-snug">
               {fulfilment.map(([term, detail]) => (
-                <div key={term} className="flex gap-2"><dt className="font-semibold">{term}:</dt><dd className="text-[#524c44]">{detail}</dd></div>
+                <div key={term} className="flex gap-2"><dt className="font-semibold">{term}:</dt><dd className="text-[#6c6c70]">{detail}</dd></div>
               ))}
             </dl>
           )}
 
-          <div className="mt-8 border-t border-[#a99e8f]">
+          <div className="mt-8 border-t border-[#c6c6c8]">
             {sections.map(([title, body]) => {
               const isOpen = section === title;
               return (
-                <div key={title} className="border-b border-[#a99e8f]">
+                <div key={title} className="border-b border-[#c6c6c8]">
                   <button
                     type="button"
                     aria-expanded={isOpen}
@@ -1041,7 +1088,7 @@ function ProductPage({ p, currency, locale, fulfilment, onClose, onReviews, onAd
                     className="flex w-full items-center justify-between py-4 text-left text-[17px] font-semibold tracking-[-0.01em] focus-visible:outline-2 focus-visible:outline-[#111111]"
                   >
                     {title}
-                    <ChevronDown className={cn("size-[18px] text-[#524c44] transition-transform duration-300", isOpen && "rotate-180")} />
+                    <ChevronDown className={cn("size-[18px] text-[#6c6c70] transition-transform duration-300", isOpen && "rotate-180")} />
                   </button>
                   <AnimatePresence initial={false}>
                     {isOpen && (

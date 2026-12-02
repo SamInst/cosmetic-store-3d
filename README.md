@@ -11,15 +11,19 @@ npm install
 npm run dev
 ```
 
-The text under the shelves is in `src/components/store-footer.tsx`; its layout is `src/components/ui/wordmark-footer.tsx`.
+The text under the shelves is in `src/components/store-footer.tsx`; its layout is `src/components/ui/footer-7.tsx`. Social icons are left out until there are accounts to link: pass `socialLinks` to add them.
 
 The bag's buy button takes **no payment** and sends no order. It shows a ticket marked as a demo (`src/components/ui/payment-ticket.tsx`) and removes the bought items from the bag. Keep that notice until real payments exist.
+
+The search field and filters at the top (`src/components/ui/glass-search.tsx`) narrow the shelves by name, category and price order. The glass look is the `.glass` class in `src/index.css`.
+
+The first screen (`src/components/store-intro.tsx`) has the name of the store, what it does and a video of a glass sphere in water behind the name (`public/media/glass-sphere.mp4`, shown by `src/components/ui/glass-video.tsx`). The recording has a page header drawn across its top, so the top 8% of the picture is cut off, and its edges fade into the page. It plays only while on screen and holds still with reduced motion. The glass cube that stood there before (`src/components/ui/glass-cube.tsx`, three.js) is still in the project: use `<GlassCube anchor={title} />` in the intro to bring it back.
 
 ## Products
 
 The catalogue is in `src/data/products.ts`. Only the Sceptre perfume and the Isabelle La Belle spray have ingredient lists. The others are still missing, as are most directions for use, the foundation's shade and volume. The prices of the Sceptre and both Al Noble Wazeer products are made-up placeholders: replace them before selling. The spray's details come from its label. The Sceptre's ingredient list and both perfumes' scent notes come from online listings, which do not all agree. Check the product claims against the packaging before publishing the store.
 
-The star ratings and review counts are **not real**: they are samples to show the layout. They appear only on the local preview (`npm run dev`), where the reviews page says they are examples; the built site (`npm run build`) has no stars or reviews for them. When you have real ones, replace each `sampleRating(...)` in `src/data/products.ts` with real `rating`, `reviews` and `testimonials` (`name`, `text`, `rating`; the cards that open when the rating is clicked), or delete the line to hide the stars.
+The star ratings, review counts and client comments are **not real**: they are samples to show the layout. The published site marks them "exemplo" next to the rating, and the reviews page says they are examples (your local preview, `npm run dev`, omits the mark next to the rating). When you have real ones, replace each `sampleRating(...)` in `src/data/products.ts` with real `rating`, `reviews` and `testimonials` (`name`, `text`, `rating`), or delete the line to hide the stars.
 
 The web models are in `public/models`. To compress a new `.glb`:
 
@@ -39,7 +43,7 @@ Gold looks polished because materials marked `studio` in these three bottles ref
 
 ## Wall and shelves
 
-The wall is the `store-wall` class in `src/index.css`, using a seamless plaster tile drawn by `node scripts/wall/build.mjs` (change its colour or texture there). The shelves are `floating-shelf.tsx`.
+The page background is the `store-wall` class in `src/index.css`: iPhone's light-mode grey, `#f2f2f7`. The old plaster texture (`public/textures/wall.webp`, drawn by `node scripts/wall/build.mjs`) is no longer used. The shelves are `floating-shelf.tsx`.
 
 ## Bag
 

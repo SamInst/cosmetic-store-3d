@@ -1,4 +1,5 @@
 import { StoreFooter } from '@/components/store-footer'
+import { StoreIntro } from '@/components/store-intro'
 import { ProductShelf } from '@/components/ui/skincare-product-shelf'
 import { PRODUCTS } from '@/data/products'
 
@@ -11,6 +12,7 @@ export default function App() {
       brand={BRAND}
       locale="pt-BR"
       currency={'R$ '}
+      intro={() => <StoreIntro count={PRODUCTS.length} />}
       footer={(openProduct) => <StoreFooter name={BRAND} onOpen={openProduct} />}
     />
   )

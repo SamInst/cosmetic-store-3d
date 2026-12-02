@@ -1,16 +1,15 @@
 "use client";
 
 /**
- * A horizontal product card in three columns: picture, details and price.
+ * A horizontal product card: the picture on the left; on the right the title, the details, the amount and the price.
  * Ratings, the assured badge and the offer lines only appear when real values are passed.
  */
 import * as React from "react";
 import { motion, type HTMLMotionProps } from "motion/react";
-import { Heart, ShieldCheck, Star } from "lucide-react";
+import { ShieldCheck, Star, Trash2 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 
 export interface ProductCardProps extends Omit<HTMLMotionProps<"div">, "title" | "children"> {
   /** The picture: an image, a 3D view or any other element. */
@@ -31,68 +30,48 @@ export interface ProductCardProps extends Omit<HTMLMotionProps<"div">, "title" |
   /** Extra lines under the price. */
   priceNote?: React.ReactNode;
   offer?: React.ReactNode;
-  /** Controls under the price, such as a quantity stepper. */
+  /** Controls at the left of the price, such as a quantity stepper. */
   actions?: React.ReactNode;
-  /** The checkbox under the picture. */
-  checkLabel: string;
-  checked: boolean;
-  onCheckedChange: (checked: boolean) => void;
-  wishlisted: boolean;
-  onWishlistChange: (wishlisted: boolean) => void;
-  wishlistLabel: string;
+  /** The trash button beside the title. */
+  onRemove: () => void;
+  removeLabel: string;
 }
 
 const ProductCard = React.forwardRef<HTMLDivElement, ProductCardProps>(
   (
     {
       className, media, title, subtitle, rating, ratingText, specifications, price, originalPrice, discount, isAssured,
-      assuredLabel, priceNote, offer, actions, checkLabel, checked, onCheckedChange, wishlisted, onWishlistChange,
-      wishlistLabel, ...props
+      assuredLabel, priceNote, offer, actions, onRemove,
+      removeLabel, ...props
     },
     ref,
   ) => {
-    const checkId = React.useId();
-
     return (
       <motion.div
         ref={ref}
-        className={cn("w-full overflow-hidden rounded-lg border bg-background p-4 text-foreground md:p-6", className)}
+        className={cn("glass w-full overflow-hidden rounded-3xl p-4 text-foreground md:p-6", className)}
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: -12 }}
-        whileHover={{ boxShadow: "0px 10px 30px -5px rgba(0, 0, 0, 0.1)", y: -5 }}
+        whileHover={{ y: -4 }}
         transition={{ duration: 0.3, ease: "easeOut" }}
         {...props}
       >
-        <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-[1fr_2fr_1.5fr]">
-          {/* Column 1: picture and checkbox */}
-          <div className="flex flex-col items-center gap-4">
-            <div className="relative mx-auto flex aspect-square w-full max-w-[200px] items-center justify-center">
-              {media}
-              <Button
-                variant="ghost"
-                size="icon-lg"
-                className="absolute top-0 right-0 rounded-full"
-                onClick={() => onWishlistChange(!wishlisted)}
-                aria-label={wishlistLabel}
-                aria-pressed={wishlisted}
-              >
-                <Heart className={cn("size-5 text-muted-foreground transition-colors", wishlisted && "fill-red-500 text-red-500")} />
-              </Button>
-            </div>
-            <div className="flex items-center gap-2 self-start md:self-center">
-              <Checkbox id={checkId} checked={checked} onCheckedChange={(value) => onCheckedChange(value === true)} />
-              <label htmlFor={checkId} className="cursor-pointer text-sm leading-none font-medium">
-                {checkLabel}
-              </label>
-            </div>
-          </div>
+        {/* the picture on the left, everything else on the right, on a phone too */}
+        <div className="grid grid-cols-[104px_1fr] items-start gap-4 md:grid-cols-[200px_1fr] md:gap-8">
+          {/* left: the picture */}
+          <div className="relative flex aspect-[3/4] w-full items-center justify-center">{media}</div>
 
-          {/* Column 2: details */}
-          <div className="flex flex-col gap-3">
-            <div>
-              <h3 className="text-lg font-semibold text-foreground">{title}</h3>
-              {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
+          {/* right: the title and the trash button, the size, then the amount at the left and the price at the right */}
+          <div className="flex min-w-0 flex-col gap-2">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <h3 className="text-base font-semibold text-foreground sm:text-lg">{title}</h3>
+                {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
+              </div>
+              <Button variant="ghost" size="icon-lg" className="-mt-2 -mr-2 shrink-0 rounded-full" onClick={onRemove} aria-label={removeLabel}>
+                <Trash2 className="size-5 text-muted-foreground" />
+              </Button>
             </div>
             {rating !== undefined && (
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -103,28 +82,28 @@ const ProductCard = React.forwardRef<HTMLDivElement, ProductCardProps>(
                 {ratingText && <span>{ratingText}</span>}
               </div>
             )}
-            <ul className="list-inside list-disc space-y-2 pt-2 text-sm text-muted-foreground">
+            <ul className="space-y-1 text-sm text-muted-foreground">
               {specifications.map((spec) => (
                 <li key={spec}>{spec}</li>
               ))}
             </ul>
-          </div>
-
-          {/* Column 3: price */}
-          <div className="flex flex-col gap-1">
-            <div className="flex items-center gap-2">
-              <p className="text-3xl font-bold tabular-nums">{price}</p>
-              {isAssured && <ShieldCheck className="size-6 text-primary" strokeWidth={1.5} role="img" aria-label={assuredLabel} />}
-            </div>
-            {(originalPrice || discount) && (
-              <div className="flex items-center gap-3 text-sm">
-                {originalPrice && <span className="text-muted-foreground line-through">{originalPrice}</span>}
-                {discount && <span className="font-semibold text-green-600">{discount}</span>}
+            <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
+              {actions && <div>{actions}</div>}
+              <div className="ml-auto flex flex-col items-end gap-0.5 text-right">
+                <div className="flex items-center gap-2">
+                  <p className="text-[17px] font-bold tabular-nums min-[420px]:text-xl sm:text-2xl md:text-3xl">{price}</p>
+                  {isAssured && <ShieldCheck className="size-6 text-primary" strokeWidth={1.5} role="img" aria-label={assuredLabel} />}
+                </div>
+                {(originalPrice || discount) && (
+                  <div className="flex items-center gap-3 text-sm">
+                    {originalPrice && <span className="text-muted-foreground line-through">{originalPrice}</span>}
+                    {discount && <span className="font-semibold text-green-600">{discount}</span>}
+                  </div>
+                )}
+                {priceNote && <div className="text-xs font-medium sm:text-sm">{priceNote}</div>}
+                {offer && <div className="text-sm font-medium text-green-600">{offer}</div>}
               </div>
-            )}
-            {priceNote && <div className="mt-2 text-sm font-medium">{priceNote}</div>}
-            {offer && <div className="text-sm font-medium text-green-600">{offer}</div>}
-            {actions && <div className="mt-4">{actions}</div>}
+            </div>
           </div>
         </div>
       </motion.div>

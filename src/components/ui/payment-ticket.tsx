@@ -8,7 +8,6 @@ import { useEffect, useRef } from "react";
 import { motion } from "motion/react";
 import { ChevronLeft, CircleCheck, CreditCard } from "lucide-react";
 
-import { HeaderWall } from "@/components/ui/header-wall";
 
 export type Ticket = {
   /** Digits only. */
@@ -49,8 +48,8 @@ function Bars({ digits }: { digits: string }) {
   );
 }
 
-const dashed = "border-t border-dashed border-[#a99e8f]";
-const small = "text-[12px] text-[#625b52]";
+const dashed = "border-t border-dashed border-[#c6c6c8]";
+const small = "text-[12px] text-[#6c6c70]";
 
 export function PaymentTicket({ ticket, locale, formatPrice, onClose }: {
   ticket: Ticket;
@@ -60,7 +59,9 @@ export function PaymentTicket({ ticket, locale, formatPrice, onClose }: {
 }) {
   const t = TEXT[locale];
   const backRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => backRef.current?.focus({ preventScroll: true }), []);
+  useEffect(() => {
+    backRef.current?.focus({ preventScroll: true });
+  }, []);
 
   const day = ticket.issuedAt.toLocaleDateString(locale, { day: "2-digit", month: "short", year: "numeric" });
   const time = ticket.issuedAt.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
@@ -77,23 +78,22 @@ export function PaymentTicket({ ticket, locale, formatPrice, onClose }: {
       transition={{ duration: 0.25 }}
     >
       <div className="mx-auto w-full max-w-[920px] px-4 pb-12 sm:px-5">
-        <HeaderWall className="z-10" />
         <h2 className="pointer-events-none sticky top-0 z-20 py-4 text-[22px] font-semibold tracking-[-0.015em]">
           <button
             ref={backRef}
             type="button"
             title={t.back}
             onClick={onClose}
-            className="pointer-events-auto -ml-2 flex h-11 cursor-pointer items-center gap-1.5 transition-opacity hover:opacity-60 focus-visible:outline-2 focus-visible:outline-[#111111]"
+            className="glass pointer-events-auto grid size-11 cursor-pointer place-items-center rounded-full transition-opacity hover:opacity-60 focus-visible:[--glass-opacity:0.45] focus-visible:outline-none"
           >
             <ChevronLeft className="size-[22px]" strokeWidth={2} aria-hidden />
             <span className="sr-only">{t.back}: </span>
-            {t.title}
+            <span className="sr-only">{t.title}</span>
           </button>
         </h2>
 
         <motion.div
-          className="mx-auto w-full max-w-[346px] drop-shadow-[0_18px_28px_rgba(60,44,28,0.18)]"
+          className="mx-auto w-full max-w-[346px] drop-shadow-[0_18px_28px_rgba(0,0,0,0.14)]"
           initial={{ opacity: 0, y: 28 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, delay: 0.1, ease: "easeOut" }}
@@ -103,7 +103,7 @@ export function PaymentTicket({ ticket, locale, formatPrice, onClose }: {
               <CircleCheck className="size-9" strokeWidth={1.6} aria-hidden />
             </div>
             <p className="mt-5 text-center text-[22px] font-semibold tracking-[-0.015em]">{t.thanks}</p>
-            <p className="mt-1.5 text-center text-[14px] text-[#625b52]">{t.issued}</p>
+            <p className="mt-1.5 text-center text-[14px] text-[#6c6c70]">{t.issued}</p>
             <dl className={`mt-8 flex justify-between gap-3 pt-5 ${dashed}`}>
               <div>
                 <dt className={small}>{t.id}</dt>
@@ -128,12 +128,12 @@ export function PaymentTicket({ ticket, locale, formatPrice, onClose }: {
               <CreditCard className="size-6 shrink-0" strokeWidth={1.6} aria-hidden />
               <div>
                 <p className="text-[14px] font-semibold">{t.method}</p>
-                <p className="mt-0.5 text-[13px] text-[#625b52]">{t.items(ticket.items)}</p>
+                <p className="mt-0.5 text-[13px] text-[#6c6c70]">{t.items(ticket.items)}</p>
               </div>
             </div>
             <div className={`mt-6 pt-8 ${dashed}`}>
               <Bars digits={ticket.id} />
-              <p className="mt-3 text-center text-[13px] tracking-[0.32em] text-[#625b52] tabular-nums">DEMO{ticket.id.slice(-8)}</p>
+              <p className="mt-3 text-center text-[13px] tracking-[0.32em] text-[#6c6c70] tabular-nums">DEMO{ticket.id.slice(-8)}</p>
               <p className="mt-5 text-center text-[12px] leading-snug font-semibold">{t.notice}</p>
             </div>
           </div>
