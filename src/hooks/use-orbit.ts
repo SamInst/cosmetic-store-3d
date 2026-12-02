@@ -143,9 +143,10 @@ export function useOrbit(spin: MotionValue<number>, { reduceMotion, autoRotate, 
     animate(pitch, target.pitch, transition);
   };
 
-  const show = (name: ViewName) => {
+  /** Turns the pack to a view. It also returns to full size, unless `keepZoom` is set, as the view buttons do while zoomed in. */
+  const show = (name: ViewName, keepZoom = false) => {
     setView(name);
-    lens.set(NO_ZOOM);
+    if (!keepZoom) lens.set(NO_ZOOM);
     const level = name !== "top" && name !== "bottom";
     goTo({ turns: VIEWS[name].turns, pitch: level ? restPitch : VIEWS[name].pitch });
   };
@@ -156,6 +157,16 @@ export function useOrbit(spin: MotionValue<number>, { reduceMotion, autoRotate, 
     spin.set(spin.get() + turns);
     pitch.set(clamp(pitch.get() + tilt, -QUARTER, QUARTER));
   };
+
+  /** Moves the zoomed view by a share of the pack's frame (dx to the right, dy down), within the same limits as a two-finger move. */
+  const panBy = useCallback((dx: number, dy: number) => {
+    stopIdle();
+    const current = lens.get();
+    if (current.zoom <= 1) return;
+    const slack = Math.min(1, (current.zoom - 1) * 2) * (0.5 / current.zoom);
+    const limit = (value: number) => clamp(value, -slack, 1 - 1 / current.zoom + slack);
+    lens.set({ zoom: current.zoom, x: limit(current.x + dx / current.zoom), y: limit(current.y + dy / current.zoom) });
+  }, [lens, stopIdle]);
 
   const zoomBy = useCallback((factor: number, sx = 0.5, sy = focusY?.() ?? 0.5) => {
     stopIdle();
@@ -249,6 +260,7 @@ export function useOrbit(spin: MotionValue<number>, { reduceMotion, autoRotate, 
     view,
     show,
     zoomBy,
+    panBy,
     canZoomIn: zoomed < MAX_ZOOM,
     canZoomOut: zoomed > 1,
     region,

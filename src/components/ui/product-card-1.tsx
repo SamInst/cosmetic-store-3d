@@ -33,7 +33,7 @@ export interface ProductCardProps extends Omit<HTMLMotionProps<"div">, "title" |
   /** Controls at the left of the price, such as a quantity stepper. */
   actions?: React.ReactNode;
   /** The trash button beside the title. */
-  onRemove: () => void;
+  onRemove: (event: React.MouseEvent<HTMLButtonElement>) => void;
   removeLabel: string;
 }
 

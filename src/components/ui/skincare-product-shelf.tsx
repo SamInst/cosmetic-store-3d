@@ -16,7 +16,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { AnimatePresence, LayoutGroup, MotionConfig, animate, motion, useMotionValue, useIsPresent, useReducedMotion, useTransform, type MotionValue } from "motion/react";
-import { Check, ChevronDown, ChevronLeft, Minus, Plus, ShoppingBag, Star, ZoomIn, ZoomOut } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Minus, Plus, ShoppingBag, Star, X, ZoomIn, ZoomOut } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { FloatingShelf } from "@/components/ui/floating-shelf";
 import { CartView, MAX_QUANTITY, type CartEntry, type CartLine } from "@/components/ui/cart-view";
@@ -502,7 +502,7 @@ const COPY = {
     back: "Shelf", drag: "Drag to turn",
     orbit: "Drag any way to rotate. Scroll or pinch to zoom; two fingers move it.", viewer: "3D view. Arrow keys rotate, plus and minus zoom, 0 resets.",
     views: { front: "Front", side: "Side", back: "Back", top: "Top", bottom: "Bottom" } as Record<ViewName, string>,
-    viewsLabel: "Choose a view", zoomIn: "Zoom in", zoomOut: "Zoom out", rated: (r: number) => `Rated ${r} out of 5`, ratings: "ratings", sample: "sample",
+    viewsLabel: "Choose a view", zoomIn: "Zoom in", zoomOut: "Zoom out", closeZoom: "Close the zoom", move: { up: "Move up", down: "Move down", left: "Move left", right: "Move right" }, rated: (r: number) => `Rated ${r} out of 5`, ratings: "ratings", sample: "sample",
     size: "Size", less: "Decrease quantity", more: "Increase quantity", add: "Add to Bag", added: "Added to Bag",
     details: "Details", ingredients: "Ingredients", howTo: "How to use",
     fulfilment: [["Delivery", "Free, arrives in 2 to 3 days"], ["Pickup", "Ready today at most stores"]] as [string, string][],
@@ -516,7 +516,7 @@ const COPY = {
     orbit: "Arraste em qualquer direção para girar. Role ou use dois dedos para aproximar e mover.",
     viewer: "Visualização 3D. As setas giram, mais e menos aproximam, 0 volta ao início.",
     views: { front: "Frente", side: "Lado", back: "Verso", top: "Topo", bottom: "Base" } as Record<ViewName, string>,
-    viewsLabel: "Escolher vista", zoomIn: "Aproximar", zoomOut: "Afastar", rated: (r: number) => `Nota ${r} de 5`, ratings: "avaliações", sample: "exemplo",
+    viewsLabel: "Escolher vista", zoomIn: "Aproximar", zoomOut: "Afastar", closeZoom: "Sair do zoom", move: { up: "Mover para cima", down: "Mover para baixo", left: "Mover para a esquerda", right: "Mover para a direita" }, rated: (r: number) => `Nota ${r} de 5`, ratings: "avaliações", sample: "exemplo",
     size: "Tamanho", less: "Diminuir quantidade", more: "Aumentar quantidade", add: "Adicionar à sacola", added: "Adicionado à sacola",
     details: "Detalhes", ingredients: "Ingredientes", howTo: "Modo de usar",
     fulfilment: [] as [string, string][],
@@ -640,6 +640,9 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", loca
   const [cartOpen, setCartOpen] = useState(false);
   const [reviewsOpen, setReviewsOpen] = useState(false);
   const [ticket, setTicket] = useState(null as Ticket | null);
+  // set by the product page while it is zoomed in: the way out of the zoom
+  const [zoomExit, setZoomExit] = useState<(() => void) | null>(null);
+  const trackZoom = useCallback((exit: (() => void) | null) => setZoomExit(() => exit), []);
   const bag = lines.reduce((total, line) => total + line.qty, 0);
   const [bump, setBump] = useState(0);
   const bagRef = useRef(null as HTMLButtonElement | null);
@@ -767,8 +770,8 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", loca
       <button
         ref={bagRef}
         type="button"
-        aria-label={t.bag(bag)}
-        onClick={openCart}
+        aria-label={zoomExit ? t.closeZoom : t.bag(bag)}
+        onClick={zoomExit ? zoomExit : openCart}
         className={cn(
           "fixed top-4 z-30 grid size-11 cursor-pointer place-items-center text-[#111111] transition-[transform,opacity] duration-100 hover:opacity-60 active:scale-[0.94] focus-visible:outline-2 focus-visible:outline-[#111111]",
           // on a product page the bag has a glass circle of its own; otherwise it sits in the search's capsule
@@ -777,8 +780,8 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", loca
             : "right-4 md:right-auto md:left-[calc(50%_+_min(220px,_(100vw_-_520px)_/_2))]",
         )}
       >
-        <ShoppingBag className="size-[19px]" strokeWidth={1.8} />
-        {bag > 0 && (
+        {zoomExit ? <X className="size-[19px]" strokeWidth={1.8} aria-hidden /> : <ShoppingBag className="size-[19px]" strokeWidth={1.8} />}
+        {bag > 0 && !zoomExit && (
           <motion.span
             key={bump}
             initial={{ scale: 0.6, opacity: 0 }}
@@ -843,7 +846,7 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", loca
         {footer?.(openProduct)}
 
         <AnimatePresence>
-          {open && <ProductPage key={open.id} p={open} currency={currency} locale={locale} fulfilment={fulfilment ?? t.fulfilment} onClose={closeProduct} onReviews={openReviews} onAdd={(size, qty) => addToBag(open.id, size, qty)} bagRef={bagRef} />}
+          {open && <ProductPage key={open.id} p={open} currency={currency} locale={locale} fulfilment={fulfilment ?? t.fulfilment} onClose={closeProduct} onReviews={openReviews} onAdd={(size, qty) => addToBag(open.id, size, qty)} bagRef={bagRef} onZoom={trackZoom} />}
         </AnimatePresence>
 
         <AnimatePresence>
@@ -877,6 +880,36 @@ export function ProductShelf({ products = DEFAULT_PRODUCTS, currency = "$", loca
   );
 }
 
+/**
+ * Four arrows to move around a zoomed-in pack. A press moves the view a little, and holding repeats it.
+ */
+function PanPad({ onPan, labels, className }: { onPan: (dx: number, dy: number) => void; labels: { up: string; down: string; left: string; right: string }; className?: string }) {
+  const timer = useRef(0);
+  const stop = () => window.clearInterval(timer.current);
+  useEffect(() => stop, []);
+  const press = (dx: number, dy: number) => ({
+    onPointerDown: (e: ReactPointerEvent<HTMLButtonElement>) => {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      onPan(dx, dy);
+      stop();
+      timer.current = window.setInterval(() => onPan(dx, dy), 60);
+    },
+    onPointerUp: stop,
+    onPointerCancel: stop,
+    // a key press, which has no pointer
+    onClick: (e: { detail: number }) => e.detail === 0 && onPan(dx, dy),
+  });
+  const button = "glass grid size-10 touch-none place-items-center rounded-full text-[#111111] transition-transform active:scale-[0.92] focus-visible:outline-2 focus-visible:outline-[#111111]";
+  return (
+    <div className={cn("grid grid-cols-3 grid-rows-3 gap-1", className)}>
+      <button type="button" aria-label={labels.up} className={cn(button, "col-start-2 row-start-1")} {...press(0, -0.06)}><ChevronUp className="size-5" /></button>
+      <button type="button" aria-label={labels.left} className={cn(button, "col-start-1 row-start-2")} {...press(-0.06, 0)}><ChevronLeft className="size-5" /></button>
+      <button type="button" aria-label={labels.right} className={cn(button, "col-start-3 row-start-2")} {...press(0.06, 0)}><ChevronRight className="size-5" /></button>
+      <button type="button" aria-label={labels.down} className={cn(button, "col-start-2 row-start-3")} {...press(0, 0.06)}><ChevronDown className="size-5" /></button>
+    </div>
+  );
+}
+
 /** Five stars, filled as far as the rating goes, so 4.6 does not look like 5. */
 function Stars({ value, label }: { value: number; label: string }) {
   const row = (fill: string) => [0, 1, 2, 3, 4].map((i) => <Star key={i} className="size-[15px] shrink-0" fill={fill} strokeWidth={1.4} />);
@@ -888,8 +921,10 @@ function Stars({ value, label }: { value: number; label: string }) {
   );
 }
 
-function ProductPage({ p, currency, locale, fulfilment, onClose, onReviews, onAdd, bagRef }: {
+function ProductPage({ p, currency, locale, fulfilment, onClose, onReviews, onAdd, bagRef, onZoom }: {
   p: Product; currency: string; locale: Locale; fulfilment: [string, string][]; onClose: () => void; onReviews: () => void; onAdd: (size: string, qty: number) => void; bagRef: RefObject<HTMLButtonElement | null>;
+  /** Tells the page whether the pack is zoomed in, and gives the way out of the zoom. Null when it is not zoomed. */
+  onZoom: (exit: (() => void) | null) => void;
 }) {
   const t = COPY[locale];
   const reduce = useReducedMotion();
@@ -905,6 +940,13 @@ function ProductPage({ p, currency, locale, fulfilment, onClose, onReviews, onAd
   useEffect(() => {
     if (!present) lens.set(NO_ZOOM);
   }, [present, lens]);
+  // zoomed in, the bag button in the corner turns into a close button
+  const zoomed = orbit.canZoomOut;
+  useEffect(() => {
+    if (!zoomed) return;
+    onZoom(() => lens.set(NO_ZOOM));
+    return () => onZoom(null);
+  }, [zoomed, lens, onZoom]);
   const [size, setSize] = useState(p.sizes[0]);
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
@@ -1017,32 +1059,53 @@ function ProductPage({ p, currency, locale, fulfilment, onClose, onReviews, onAd
           >
             <FloatingShelf />
           </motion.div>
-          {p.model && (
-            <div {...orbit.region} className={cn("relative mt-9 flex flex-wrap items-center justify-center gap-2", orbit.canZoomOut ? "z-[26]" : "z-10")}>
-              <div role="group" aria-label={t.viewsLabel} className="glass flex rounded-full p-1">
-                {(Object.keys(t.views) as ViewName[]).map((name) => (
-                  <button
-                    key={name}
-                    type="button"
-                    aria-pressed={orbit.view === name}
-                    onClick={() => orbit.show(name)}
-                    className="rounded-full px-3 py-1.5 text-[13px] transition-colors hover:bg-white/50 focus-visible:outline-2 focus-visible:outline-[#111111] aria-pressed:bg-[#060608] aria-pressed:bg-[linear-gradient(180deg,rgb(255_255_255/0.3),rgb(255_255_255/0.06)_47%,transparent_50%)] aria-pressed:text-white aria-pressed:backdrop-blur-md aria-pressed:shadow-[inset_0_0_0_0.75px_rgb(255_255_255/0.3),inset_0_1px_1px_rgb(255_255_255/0.45)]"
-                  >
-                    {t.views[name]}
+          {/* the view and zoom buttons and the hint under them show only while the pack is zoomed in, at the bottom of the screen */}
+          {p.model && zoomed && (
+            <>
+            <motion.div
+              {...orbit.region}
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.25, ease: "easeOut" }}
+              className="fixed inset-x-0 bottom-5 z-[26] flex flex-col items-center gap-2 px-3"
+            >
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <div role="group" aria-label={t.viewsLabel} className="glass flex rounded-full p-1">
+                  {(Object.keys(t.views) as ViewName[]).map((name) => (
+                    <button
+                      key={name}
+                      type="button"
+                      aria-pressed={orbit.view === name}
+                      onClick={() => orbit.show(name, true)}
+                      className="rounded-full px-3 py-1.5 text-[13px] transition-colors hover:bg-white/50 focus-visible:outline-2 focus-visible:outline-[#111111] aria-pressed:bg-[#060608] aria-pressed:bg-[linear-gradient(180deg,rgb(255_255_255/0.3),rgb(255_255_255/0.06)_47%,transparent_50%)] aria-pressed:text-white aria-pressed:backdrop-blur-md aria-pressed:shadow-[inset_0_0_0_0.75px_rgb(255_255_255/0.3),inset_0_1px_1px_rgb(255_255_255/0.45)]"
+                    >
+                      {t.views[name]}
+                    </button>
+                  ))}
+                </div>
+                <div className="glass flex rounded-full p-1">
+                  <button type="button" aria-label={t.zoomOut} onClick={() => orbit.zoomBy(0.8)} disabled={!orbit.canZoomOut} className="grid size-[31.5px] place-items-center rounded-full hover:bg-white/50 focus-visible:outline-2 focus-visible:outline-[#111111] disabled:text-[#a9b4b6] disabled:hover:bg-transparent">
+                    <ZoomOut className="size-4" />
                   </button>
-                ))}
+                  <button type="button" aria-label={t.zoomIn} onClick={() => orbit.zoomBy(1.25)} disabled={!orbit.canZoomIn} className="grid size-[31.5px] place-items-center rounded-full hover:bg-white/50 focus-visible:outline-2 focus-visible:outline-[#111111] disabled:text-[#a9b4b6] disabled:hover:bg-transparent">
+                    <ZoomIn className="size-4" />
+                  </button>
+                </div>
               </div>
-              <div className="glass flex rounded-full p-1">
-                <button type="button" aria-label={t.zoomOut} onClick={() => orbit.zoomBy(0.8)} disabled={!orbit.canZoomOut} className="grid size-[31.5px] place-items-center rounded-full hover:bg-white/50 focus-visible:outline-2 focus-visible:outline-[#111111] disabled:text-[#a9b4b6] disabled:hover:bg-transparent">
-                  <ZoomOut className="size-4" />
-                </button>
-                <button type="button" aria-label={t.zoomIn} onClick={() => orbit.zoomBy(1.25)} disabled={!orbit.canZoomIn} className="grid size-[31.5px] place-items-center rounded-full hover:bg-white/50 focus-visible:outline-2 focus-visible:outline-[#111111] disabled:text-[#a9b4b6] disabled:hover:bg-transparent">
-                  <ZoomIn className="size-4" />
-                </button>
-              </div>
-            </div>
+              <p className="max-w-[26rem] px-3 text-center text-[11px] leading-snug text-[#4d5457]">{t.orbit}</p>
+            </motion.div>
+            <motion.div
+              {...orbit.region}
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.25, ease: "easeOut" }}
+              className="fixed right-6 bottom-6 z-[26] max-md:hidden"
+            >
+              <PanPad onPan={orbit.panBy} labels={t.move} />
+            </motion.div>
+            </>
           )}
-          <p className="mt-3 text-center text-[12px] text-[#4d5457]">{p.model ? t.orbit : t.drag}</p>
+          {!p.model && <p className="mt-3 text-center text-[12px] text-[#4d5457]">{t.drag}</p>}
         </div>
 
         <motion.div
@@ -1052,26 +1115,29 @@ function ProductPage({ p, currency, locale, fulfilment, onClose, onReviews, onAd
           transition={{ ...SPRING, delay: 0.05 }}
           className="relative z-20"
         >
-          <div className="text-[14px] text-[#4d5457]">{p.category}</div>
+          <div className="flex items-center justify-between gap-3 text-[14px] text-[#4d5457]">
+            <span>{p.category}</span>
+            {p.rating !== undefined && p.reviews !== undefined && (
+              <button
+                type="button"
+                onClick={onReviews}
+                disabled={!p.testimonials?.length}
+                aria-haspopup="dialog"
+                aria-label={`${t.rated(p.rating)}. ${p.reviews.toLocaleString(locale)} ${t.ratings}`}
+                className="-my-1 flex min-h-8 items-center gap-x-1.5 text-right tabular-nums focus-visible:outline-2 focus-visible:outline-[#111111] enabled:cursor-pointer enabled:hover:text-[#111111]"
+              >
+                <Stars value={p.rating} label={t.rated(p.rating)} />
+                <span className="font-semibold text-[#111111]" aria-hidden>{p.rating.toLocaleString(locale, { minimumFractionDigits: 1 })}</span>
+                <span className={cn(!!p.testimonials?.length && "underline underline-offset-4")} aria-hidden>({p.reviews.toLocaleString(locale)})</span>
+                {/* made-up ratings are marked on the published site, so no shopper takes them for real ones */}
+                {p.sampleRating && !import.meta.env.DEV && <span aria-hidden>· {t.sample}</span>}
+              </button>
+            )}
+          </div>
           <h2 className="mt-1 text-[clamp(30px,4vw,40px)] leading-[1.08] font-semibold tracking-[-0.022em]">{p.name}</h2>
           <p className="mt-2 text-[19px] leading-snug text-[#4d5457]">{p.tagline}</p>
-          {p.rating !== undefined && p.reviews !== undefined && (
-            <button
-              type="button"
-              onClick={onReviews}
-              disabled={!p.testimonials?.length}
-              aria-haspopup="dialog"
-              className="mt-4 flex min-h-8 flex-wrap items-center gap-x-1.5 text-left text-[14px] text-[#4d5457] tabular-nums focus-visible:outline-2 focus-visible:outline-[#111111] enabled:cursor-pointer enabled:hover:text-[#111111]"
-            >
-              <Stars value={p.rating} label={t.rated(p.rating)} />
-              <span className="font-semibold text-[#111111]" aria-hidden>{p.rating.toLocaleString(locale, { minimumFractionDigits: 1 })}</span>
-              <span className={cn(!!p.testimonials?.length && "underline underline-offset-4")}>({p.reviews.toLocaleString(locale)} {t.ratings})</span>
-              {/* made-up ratings are marked on the published site, so no shopper takes them for real ones */}
-              {p.sampleRating && !import.meta.env.DEV && <span>· {t.sample}</span>}
-            </button>
-          )}
 
-          <div className={cn("flex items-baseline gap-2.5 tabular-nums", p.rating !== undefined && p.reviews !== undefined ? "mt-1.5" : "mt-6")}>
+          <div className="mt-6 flex items-baseline gap-2.5 tabular-nums">
             <span className="text-[24px] font-semibold tracking-[-0.01em]">{money(price, currency, locale)}</span>
             {p.compareAt && p.price && price && <span className="text-[17px] text-[#4d5457] line-through">{money(p.compareAt * (price / p.price), currency, locale)}</span>}
           </div>

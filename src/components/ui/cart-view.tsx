@@ -1,11 +1,12 @@
 "use client";
 
 /** The bag as a full page: one product card per line and the total of all of them. */
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ChevronLeft, CreditCard, Minus, Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { GlassShatter, SHATTER_MS, makeShards, type Shard } from "@/components/ui/glass-shatter";
 import { ProductCard } from "@/components/ui/product-card-1";
 import type { Product } from "@/components/ui/skincare-product-shelf";
 
@@ -55,6 +56,17 @@ export function CartView({ entries, locale, formatPrice, renderMedia, onChange, 
     backRef.current?.focus({ preventScroll: true });
   }, []);
 
+  // a removed card explodes like glass first, and leaves the bag when the pieces are gone
+  const [shattering, setShattering] = useState({} as Record<string, { width: number; height: number; shards: Shard[] }>);
+  const removeWithGlass = (entry: CartEntry, key: string, card: HTMLElement | null) => {
+    if (shattering[key]) return;
+    if (!card || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return onRemove(entry);
+    const { width, height } = card.getBoundingClientRect();
+    // the trash button is in the top right corner: that is where the glass is hit
+    setShattering((all) => ({ ...all, [key]: { width, height, shards: makeShards(width, height, width - 26, 26) } }));
+    window.setTimeout(() => onRemove(entry), SHATTER_MS);
+  };
+
   const sum = entries.reduce((total, e) => total + (e.unitPrice ?? 0) * e.qty, 0);
   const count = (list: CartEntry[]) => list.reduce((total, e) => total + e.qty, 0);
   const priced = entries.filter((e) => e.unitPrice !== undefined);
@@ -101,10 +113,16 @@ export function CartView({ entries, locale, formatPrice, renderMedia, onChange, 
               <AnimatePresence>
                 {entries.map((entry) => {
                   const p = entry.product;
+                  const key = `${entry.id} ${entry.size}`;
+                  const breaking = shattering[key];
                   const line = entry.unitPrice === undefined ? undefined : entry.unitPrice * entry.qty;
                   return (
-                    <motion.li key={`${entry.id} ${entry.size}`} layout exit={{ opacity: 0 }}>
+                    <motion.li key={key} layout exit={{ opacity: 0 }} className="relative">
                       <ProductCard
+                        // the card goes at once and the glass pieces take its place
+                        animate={{ opacity: breaking ? 0 : 1, y: 0 }}
+                        transition={{ duration: breaking ? 0.12 : 0.3, ease: "easeOut" }}
+                        style={breaking ? { pointerEvents: "none" } : undefined}
                         media={renderMedia(p)}
                         title={p.name}
                         specifications={[`${t.size}: ${entry.size}`]}
@@ -112,7 +130,7 @@ export function CartView({ entries, locale, formatPrice, renderMedia, onChange, 
                         priceNote={entry.unitPrice !== undefined && entry.qty > 1
                           ? <span className="text-muted-foreground">{formatPrice(entry.unitPrice)} {t.each}</span>
                           : undefined}
-                        onRemove={() => onRemove(entry)}
+                        onRemove={(event) => removeWithGlass(entry, key, event.currentTarget.closest("li"))}
                         removeLabel={`${t.remove}: ${p.name}`}
                         actions={
                           <div className="glass flex items-center rounded-full">
@@ -126,6 +144,7 @@ export function CartView({ entries, locale, formatPrice, renderMedia, onChange, 
                           </div>
                         }
                       />
+                      {breaking && <GlassShatter width={breaking.width} height={breaking.height} shards={breaking.shards} />}
                     </motion.li>
                   );
                 })}
