@@ -48,8 +48,8 @@ function Bars({ digits }: { digits: string }) {
   );
 }
 
-const dashed = "border-t border-dashed border-[#c6c6c8]";
-const small = "text-[12px] text-[#6c6c70]";
+const dashed = "border-t border-dashed border-[#aab6b8]";
+const small = "text-[12px] text-[#4d5457]";
 
 export function PaymentTicket({ ticket, locale, formatPrice, onClose }: {
   ticket: Ticket;
@@ -103,7 +103,7 @@ export function PaymentTicket({ ticket, locale, formatPrice, onClose }: {
               <CircleCheck className="size-9" strokeWidth={1.6} aria-hidden />
             </div>
             <p className="mt-5 text-center text-[22px] font-semibold tracking-[-0.015em]">{t.thanks}</p>
-            <p className="mt-1.5 text-center text-[14px] text-[#6c6c70]">{t.issued}</p>
+            <p className="mt-1.5 text-center text-[14px] text-[#4d5457]">{t.issued}</p>
             <dl className={`mt-8 flex justify-between gap-3 pt-5 ${dashed}`}>
               <div>
                 <dt className={small}>{t.id}</dt>
@@ -128,12 +128,12 @@ export function PaymentTicket({ ticket, locale, formatPrice, onClose }: {
               <CreditCard className="size-6 shrink-0" strokeWidth={1.6} aria-hidden />
               <div>
                 <p className="text-[14px] font-semibold">{t.method}</p>
-                <p className="mt-0.5 text-[13px] text-[#6c6c70]">{t.items(ticket.items)}</p>
+                <p className="mt-0.5 text-[13px] text-[#4d5457]">{t.items(ticket.items)}</p>
               </div>
             </div>
             <div className={`mt-6 pt-8 ${dashed}`}>
               <Bars digits={ticket.id} />
-              <p className="mt-3 text-center text-[13px] tracking-[0.32em] text-[#6c6c70] tabular-nums">DEMO{ticket.id.slice(-8)}</p>
+              <p className="mt-3 text-center text-[13px] tracking-[0.32em] text-[#4d5457] tabular-nums">DEMO{ticket.id.slice(-8)}</p>
               <p className="mt-5 text-center text-[12px] leading-snug font-semibold">{t.notice}</p>
             </div>
           </div>

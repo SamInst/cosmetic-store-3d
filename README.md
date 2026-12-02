@@ -17,7 +17,7 @@ The bag's buy button takes **no payment** and sends no order. It shows a ticket 
 
 The search field and filters at the top (`src/components/ui/glass-search.tsx`) narrow the shelves by name, category and price order. The glass look is the `.glass` class in `src/index.css`.
 
-The first screen (`src/components/store-intro.tsx`) has the name of the store, what it does and a video of a glass sphere in water behind the name (`public/media/glass-sphere.mp4`, shown by `src/components/ui/glass-video.tsx`). The recording has a page header drawn across its top, so the top 8% of the picture is cut off, and its edges fade into the page. It plays only while on screen and holds still with reduced motion. The glass cube that stood there before (`src/components/ui/glass-cube.tsx`, three.js) is still in the project: use `<GlassCube anchor={title} />` in the intro to bring it back.
+The first screen (`src/components/store-intro.tsx`) has the name of the store, what it does and a video of a glass sphere in water behind the name (`public/media/glass-sphere-soft.mp4`, shown by `src/components/ui/glass-video.tsx`). That file was edited from the original recording (`public/media/glass-sphere.mp4`, no longer used): the page header drawn across its top is cut off, the glass is softened with a blur into a simpler sphere, the motion is slowed to about 0.35 speed (a 15-second loop) with the steps between source pictures smoothed, and the end melts into the start so it loops without a cut. The edit was recorded in Chrome from a canvas. The video fades into the page at its edges, plays only while on screen and holds still with reduced motion. A simple CSS water sphere (`water-bubble.tsx`) and a three.js glass cube (`glass-cube.tsx`) are also in the project as alternatives.
 
 ## Products
 
@@ -43,7 +43,7 @@ Gold looks polished because materials marked `studio` in these three bottles ref
 
 ## Wall and shelves
 
-The page background is the `store-wall` class in `src/index.css`: iPhone's light-mode grey, `#f2f2f7`. The old plaster texture (`public/textures/wall.webp`, drawn by `node scripts/wall/build.mjs`) is no longer used. The shelves are `floating-shelf.tsx`.
+The page background is the `store-wall` class in `src/index.css` (the `--page-bg` variable): the soft grey-green backdrop of the sphere video, lighter at the left and deeper at the right, so the sphere sits on it without a seam. Every screen uses it; the footer has its own plain light colour. The shelves are `floating-shelf.tsx`.
 
 ## Bag
 

@@ -138,14 +138,14 @@ export function GlassSearch({
           enterKeyHint="search"
           // 16px, so that a phone does not zoom the page when the field is focused
           className={cn(
-            "h-full min-w-0 flex-1 bg-transparent text-[16px] text-[#111111] outline-none placeholder:text-[#6c6c70] [&::-webkit-search-cancel-button]:hidden",
+            "h-full min-w-0 flex-1 bg-transparent text-[16px] text-[#111111] outline-none placeholder:text-[#4d5457] [&::-webkit-search-cancel-button]:hidden",
             !open && "max-md:pointer-events-none max-md:w-0 max-md:flex-none",
           )}
         />
         {/* on a phone the open field always has it, to close it; elsewhere only while there is text */}
         {(query || open) && (
           <button type="button" aria-label={query ? t.clear : t.close} onClick={clear} className={cn("grid size-11 shrink-0 cursor-pointer place-items-center", !query && "md:hidden")}>
-            <span className="grid size-[18px] place-items-center rounded-full bg-[#6c6c70]/70 text-white"><X className="size-3" strokeWidth={3} aria-hidden /></span>
+            <span className="grid size-[18px] place-items-center rounded-full bg-[#4d5457]/70 text-white"><X className="size-3" strokeWidth={3} aria-hidden /></span>
           </button>
         )}
       </form>
@@ -177,7 +177,7 @@ export function GlassSearch({
             </button>
           </div>
 
-          <p className="mt-3 mb-2 text-[13px] text-[#6c6c70]">{t.category}</p>
+          <p className="mt-3 mb-2 text-[13px] text-[#4d5457]">{t.category}</p>
           <div className="flex flex-wrap gap-2">
             {[null, ...categories].map((name) => (
               <button
@@ -192,7 +192,7 @@ export function GlassSearch({
             ))}
           </div>
 
-          <p className="mt-4 mb-2 text-[13px] text-[#6c6c70]">{t.sort}</p>
+          <p className="mt-4 mb-2 text-[13px] text-[#4d5457]">{t.sort}</p>
           <div className="flex rounded-full bg-black/[0.07] p-1">
             {(["default", "asc", "desc"] as const).map((order) => (
               <button
@@ -207,7 +207,7 @@ export function GlassSearch({
             ))}
           </div>
 
-          <p role="status" className="mt-4 text-center text-[13px] text-[#6c6c70] tabular-nums">{t.results(count, total)}</p>
+          <p role="status" className="mt-4 text-center text-[13px] text-[#4d5457] tabular-nums">{t.results(count, total)}</p>
         </div>
       )}
     </div>

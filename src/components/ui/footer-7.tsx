@@ -85,7 +85,7 @@ export const Footer7 = ({
             ))}
           </nav>
         </div>
-        <div className="mt-10 flex flex-col justify-between gap-4 border-t border-[#c6c6c8] pt-8 text-xs font-medium text-muted-foreground md:flex-row md:items-center md:text-left">
+        <div className="mt-10 flex flex-col justify-between gap-4 border-t border-[#aab6b8] pt-8 text-xs font-medium text-muted-foreground md:flex-row md:items-center md:text-left">
           <p className="order-2 md:order-1">{copyright}</p>
           {legalLinks && legalLinks.length > 0 && (
             <ul className="order-1 flex flex-col gap-2 md:order-2 md:flex-row">

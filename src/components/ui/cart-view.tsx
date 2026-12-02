@@ -92,7 +92,7 @@ export function CartView({ entries, locale, formatPrice, renderMedia, onChange, 
 
         {entries.length === 0 ? (
           <div className="flex flex-col items-center gap-4 py-24 text-center">
-            <p className="text-[17px] text-[#6c6c70]">{t.empty}</p>
+            <p className="text-[17px] text-[#4d5457]">{t.empty}</p>
             <button type="button" onClick={onClose} className="glass glass-dark inline-flex h-12 cursor-pointer items-center justify-center rounded-full px-6 text-[16px] font-medium text-white transition-transform active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]">{t.browse}</button>
           </div>
         ) : (
@@ -132,7 +132,8 @@ export function CartView({ entries, locale, formatPrice, renderMedia, onChange, 
               </AnimatePresence>
             </ul>
 
-            <div className="mt-6 flex flex-wrap items-end justify-between gap-3 glass rounded-3xl p-4 md:p-6" aria-live="polite">
+            {/* the total box: the label and the count at the left, the value at the right */}
+            <div className="glass mt-6 flex flex-wrap items-end justify-between gap-3 rounded-3xl p-4 md:p-6" aria-live="polite">
               <div>
                 <p className="text-[17px] font-semibold">{t.total}</p>
                 <p className="text-sm text-muted-foreground">{t.count(count(entries))}</p>
@@ -143,15 +144,16 @@ export function CartView({ entries, locale, formatPrice, renderMedia, onChange, 
               </div>
             </div>
 
+            {/* the buy button under it: small, and on the right */}
             <button
               type="button"
               disabled={priced.length === 0}
               onClick={() => onBuy(priced)}
-              className="glass glass-dark mt-4 flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full text-[16px] font-medium text-white transition-transform active:scale-[0.98] disabled:cursor-default disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
+              className="glass glass-dark mt-3 ml-auto flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full px-5 text-[14px] font-medium whitespace-nowrap text-white transition-transform active:scale-[0.97] disabled:cursor-default disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
             >
-              <CreditCard className="size-[18px]" aria-hidden /> {t.buy}
+              <CreditCard className="size-3.5 shrink-0" aria-hidden /> {t.buy}
             </button>
-            <p className="mt-2 text-center text-[13px] text-[#6c6c70]">{t.demo}</p>
+            <p className="mt-2 text-right text-[13px] text-[#4d5457]">{t.demo}</p>
           </>
         )}
       </div>

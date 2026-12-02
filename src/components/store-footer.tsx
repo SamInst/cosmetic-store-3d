@@ -5,7 +5,7 @@ import { Footer7 } from '@/components/ui/footer-7'
 import { PRODUCTS } from '@/data/products'
 
 // the footer reads theme tokens: grey text dark enough to read on the wall
-const wallText = { '--muted-foreground': '#6c6c70' } as CSSProperties
+const wallText = { '--muted-foreground': '#4d5457' } as CSSProperties
 
 const year = new Date().getFullYear()
 
@@ -22,7 +22,7 @@ export function StoreFooter({ name, onOpen }: { name: string; onOpen: (id: strin
       description="Uma vitrine em 3D de perfumes, cuidados com a pele e maquiagem. Abra um produto para girar, aproximar e conhecer a embalagem antes de escolher."
       note="Os modelos 3D são representações. Confira volume, cor e ingredientes na embalagem."
       navLabel="Rodapé"
-      className="border-t border-[#c6c6c8]"
+      className="border-t border-[#aab6b8] bg-[#f2f2f7]"
       style={wallText}
       sections={[
         { title: 'Perfumes e corpo', links: links(PRODUCTS.filter((p) => scented.includes(p.category))) },

@@ -129,10 +129,20 @@
     }
 }
 
-/* the page: iPhone's light-mode grey (systemGroupedBackground), flat */
+/*
+ * The page: the soft grey-green backdrop of the sphere video, lighter at the left and deeper at the right,
+ * with a little light falling from the top left. The sphere sits on it without a seam.
+ * Every screen uses it (store-wall); the footer has its own plain colour.
+ */
+:root {
+  --page-bg:
+    radial-gradient(120% 55% at 0% 0%, rgb(255 255 255 / 0.4), rgb(255 255 255 / 0) 60%),
+    linear-gradient(100deg, #dee2e2 0%, #ccd5d6 46%, #b9c5c8 100%);
+}
 @layer components {
   .store-wall {
-    background-color: #f2f2f7;
+    background-color: #ccd5d6;
+    background-image: var(--page-bg);
   }
 }
 
@@ -202,4 +212,58 @@
   @media (forced-colors: active) {
     .glass { border: 1px solid CanvasText; box-shadow: none; }
   }
+}
+
+/* A simple water sphere: clear, with a window of light, a bright rim, a glow at the bottom where the water focuses light, and soft ripples beneath. */
+@layer components {
+  .bubble {
+    border-radius: 50%;
+    background:
+      radial-gradient(ellipse 17% 10% at 31% 21%, rgb(255 255 255 / 0.95), rgb(255 255 255 / 0) 100%),
+      radial-gradient(ellipse 46% 21% at 50% 88%, rgb(200 228 255 / 0.8), rgb(200 228 255 / 0) 100%),
+      radial-gradient(circle at 50% 38%, rgb(226 240 255 / 0.32), rgb(176 210 247 / 0.2) 68%, rgb(140 186 240 / 0.3) 100%);
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.65),
+      inset 7px 9px 18px -7px rgb(255 255 255 / 0.95),
+      inset -9px -12px 22px -9px rgb(88 140 212 / 0.38),
+      0 22px 34px -24px rgb(70 100 150 / 0.45);
+  }
+  .ripple {
+    position: absolute;
+    bottom: -3%;
+    left: 2%;
+    width: 96%;
+    height: 24%;
+    border-radius: 50%;
+    border: 1.5px solid rgb(255 255 255 / 0.9);
+    box-shadow:
+      0 0 0 1px rgb(140 175 220 / 0.2),
+      inset 0 0 14px rgb(255 255 255 / 0.5),
+      0 6px 14px -6px rgb(80 115 170 / 0.3);
+    transform: scale(var(--r, 1));
+    opacity: var(--o, 0.4);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .bubble {
+      animation: bubble-wobble 9s ease-in-out infinite, bubble-float 11s ease-in-out infinite;
+    }
+    .ripple {
+      animation: ripple-out 6s ease-out infinite;
+    }
+  }
+}
+@keyframes bubble-wobble {
+  0%, 100% { border-radius: 50%; }
+  25% { border-radius: 51.5% 48.5% 50% 50% / 49.5% 50.5% 49.5% 50.5%; }
+  50% { border-radius: 48.5% 51.5% 50.5% 49.5% / 50.5% 49.5% 51.5% 48.5%; }
+  75% { border-radius: 50% 50% 48.5% 51.5% / 51.5% 48.5% 50% 50%; }
+}
+@keyframes bubble-float {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-2.5%) scale(1.02); }
+}
+@keyframes ripple-out {
+  0% { transform: scale(0.55); opacity: 0; }
+  14% { opacity: 0.75; }
+  100% { transform: scale(1.5); opacity: 0; }
 }

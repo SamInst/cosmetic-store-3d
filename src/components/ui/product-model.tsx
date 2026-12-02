@@ -152,7 +152,7 @@ function placeCanvas(canvas: HTMLCanvasElement, full: boolean) {
     height: `${screen.clientHeight}px`,
     translate: "none",
     pointerEvents: "auto",
-    background: "#f2f2f7", // the page colour, so the text behind does not show through
+    background: "var(--page-bg)", // the page backdrop, so the text behind does not show through
   });
 }
 
